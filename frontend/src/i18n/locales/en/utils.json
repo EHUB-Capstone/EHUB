@@ -465,7 +465,68 @@
     "chooseBetweenOneAndFiveFiles": "Choose between one and five files to summarise.",
     "youHaveRequestedTooManySummaries": "You have requested too many summaries in the last hour. Please wait and try again.",
     "youDoNotHaveAccessTo": "You do not have access to the AI summary of this team.",
-    "theAiSummaryCouldNotBe": "The AI summary could not be loaded. Please try again."
+    "theAiSummaryCouldNotBe": "The AI summary could not be loaded. Please try again.",
+    "review": {
+      "strengths": "Strengths",
+      "weaknesses": "Weaknesses",
+      "suggestions": "Suggested improvements",
+      "caption": "Written by the AI and by checks on the file. Please compare with the sources.",
+      "quickCaption": "Found by checks on the file. The overview and the strengths will appear when the AI finishes.",
+      "details": "Rubric and figure details",
+      "showQuote": "Show quote",
+      "noWeaknesses": "The checks found nothing to point out. Please read the file for your own assessment.",
+      "more": "+{{count}} more",
+      "Placeholder": {
+        "title": "Evidence is still empty",
+        "detail": "{{count}} lines are still placeholders without real content: {{items}}.",
+        "suggestion": "Fill in the content or evidence links for: {{items}}."
+      },
+      "NotFound": {
+        "title": "Some items are not mentioned",
+        "detail": "This file does not mention: {{items}}.",
+        "suggestion": "Add content about: {{items}}."
+      },
+      "Pending": {
+        "title": "Work is not started",
+        "detail": "The file itself lists {{count}} items as PENDING (not started). See the quotes below.",
+        "suggestion": "Finish, or give a date for, the items the file still marks PENDING."
+      },
+      "Conflict": {
+        "title": "A figure needs clarifying",
+        "detail": "{{items}} is given with different values: {{values}}. They may be two different points in time (an assumption and a target), or a mistake.",
+        "suggestion": "Clarify {{items}} ({{values}}): say which point or assumption each value belongs to, or settle on one value."
+      },
+      "commentLabels": {
+        "suggestions": "Suggested improvements"
+      },
+      "NameMismatch": {
+        "title": "The team name is written differently",
+        "detail": "The file writes the team name in different ways: {{items}}. It may be the name with a class code, but it should be consistent.",
+        "suggestion": "Write the team name the same way ({{items}}), or say which one is official."
+      },
+      "subjects": {
+        "conversionRate": "Conversion rate",
+        "grossMargin": "Gross margin",
+        "churnRate": "Churn rate",
+        "equityOffered": "Equity offered",
+        "budgetShare": "Budget share"
+      },
+      "NoRevenue": {
+        "title": "No revenue or paying customers yet",
+        "detail": "The file itself says there is no revenue or paying customer yet. See the quotes below.",
+        "suggestion": "Give a plan and a date for the first paying customer, or explain why there is none."
+      },
+      "Stale": {
+        "title": "Data or a system seems to have stopped",
+        "detail": "The file says data or a part of the system stopped, or has not been updated since a date. See the quotes below.",
+        "suggestion": "Restart the data updates and state the date of the latest update."
+      },
+      "PercentSum": {
+        "title": "Percentages do not add up to 100%",
+        "detail": "In one sentence the percentages {{items}} add up to {{count}}% instead of 100%.",
+        "suggestion": "Check the percentages {{items}}: is a part missing, or is a figure wrong (they add up to {{count}}%)."
+      }
+    }
   },
   "taskLimits": {
     "titleMustBeCharactersOrFewer": "Title must be {{TASK_TITLE_MAX_LENGTH}} characters or fewer.",

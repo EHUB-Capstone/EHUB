@@ -1,5 +1,5 @@
 import type {
-  CheckpointProgress, CheckpointSummary, FileSummary, FileSummaryStatus, ProgressChange, ProgressState, RequirementFinding, StatusItem, SummaryFeedback, SummaryFeedbackRating, SummaryFeedbackReason,
+  CheckpointProgress, CheckpointSummary, FileSummary, ReviewFinding, FileSummaryStatus, ProgressChange, ProgressState, RequirementFinding, StatusItem, SummaryFeedback, SummaryFeedbackRating, SummaryFeedbackReason,
 } from '../types/checkpointSummary';
 
 import { plural, summaryText } from './summaryText.ts';
@@ -213,6 +213,25 @@ export function formatSummaryTime(value: string | null): string {
 }
 
 /** "slide 7" for a presentation, "page 7" for anything else: where in the file a quoted sentence is. */
+// A quote longer than this is shown with its middle left out: its start, " … ", and its end.
+const QUOTE_LIMIT = 140;
+const QUOTE_HEAD = 95;
+const QUOTE_TAIL = 35;
+
+/**
+ * A long quote for a place where it must stay on one line: the start and the end of the sentence with " … " between them, cut between words.
+ * Only what is shown changes; the quote itself is kept whole (and is the tooltip) so the reviewer can read all of it.
+ */
+export function shortenQuote(text: string, limit = QUOTE_LIMIT): string {
+  const quote = text.trim();
+  if (quote.length <= limit) return quote;
+  const headEnd = quote.lastIndexOf(' ', QUOTE_HEAD);
+  const head = quote.slice(0, headEnd > 0 ? headEnd : QUOTE_HEAD).trimEnd();
+  const tailStart = quote.indexOf(' ', quote.length - QUOTE_TAIL);
+  const tail = quote.slice(tailStart > 0 ? tailStart + 1 : quote.length - QUOTE_TAIL).trimStart();
+  return `${head} … ${tail}`;
+}
+
 export const pageLabel = (fileName: string | null | undefined, page: number): string =>
   /\.pptx?$/i.test(fileName ?? '') ? summaryText.quote.slide(page) : summaryText.quote.page(page);
 
@@ -521,3 +540,58 @@ export const partiallyReadCheckpoints = (progress: CheckpointProgress): string[]
   progress.checkpoints
     .filter((item) => item.readFileCount < item.fileCount)
     .map((item) => `CP${item.number}: ${item.readFileCount} of ${item.fileCount} ${plural(item.fileCount, 'file')} read`);
+
+/** One point for the reviewer found by rules, worded in Vietnamese: what it is, the facts, what to do about it, and the sentence it rests on. */
+export interface ReviewFindingView {
+  code: ReviewFinding['code'];
+  title: string;
+  detail: string;
+  suggestion: string;
+  quote: string | null;
+  page: number | null;
+  /** The lines of the file the point rests on, when it rests on several; each with its page. */
+  evidence: { text: string; quote: string; page: number | null }[];
+}
+
+// Only where the count is a number of items: for a covered criterion it counts what the criterion expects, not criteria.
+const ITEM_COUNTING_CODES = new Set<string>(['NotFound', 'Conflict', 'NameMismatch']);
+
+/** The facts of a finding as one phrase: the listed items, and how many more there are when the list was cut short. */
+const findingItems = (finding: ReviewFinding): string => {
+  const separator = finding.code === 'Pending' ? '; ' : ', ';
+  // A subject of a figure that disagrees is named in Vietnamese; a sentence of the file loses its full stop, so "…;" does not read "….;".
+  const shown = finding.items
+    .map((item) => (finding.code === 'Conflict' ? summaryText.review.subject(item) : item.trim().replace(/[.\s]+$/, '')))
+    .join(separator);
+  const hidden = ITEM_COUNTING_CODES.has(finding.code) ? finding.count - finding.items.length : 0;
+  return hidden > 0 ? `${shown} (${summaryText.review.more(hidden)})` : shown;
+};
+
+const WEAKNESS_CODES = new Set<string>(['Placeholder', 'NotFound', 'Pending', 'NoRevenue', 'Stale', 'PercentSum', 'Conflict', 'NameMismatch']);
+
+export function reviewFindingView(finding: ReviewFinding): ReviewFindingView {
+  const evidence = (finding.evidence ?? []).map((item) => ({ text: item.text, quote: item.quote, page: item.page ?? null }));
+  // "values" are what the evidence stands for: the values a figure is given, "15% / 30%".
+  const values = { count: finding.count, items: findingItems(finding), values: evidence.map((item) => item.text).join(' / ') };
+  const text = summaryText.review;
+  return {
+    code: finding.code,
+    title: text.finding(finding.code, 'title', values),
+    detail: text.finding(finding.code, 'detail', values),
+    suggestion: text.finding(finding.code, 'suggestion', values),
+    quote: finding.quote ?? null,
+    page: finding.page ?? null,
+    evidence,
+  };
+}
+
+/** Findings of a code this version of the screen does not know (a newer server) are left out rather than shown as raw keys. */
+export const reviewFindingViews = (findings: ReviewFinding[] | undefined): ReviewFindingView[] =>
+  (findings ?? []).filter((finding) => WEAKNESS_CODES.has(finding.code)).map(reviewFindingView);
+
+/** What goes into the feedback box when the lecturer takes the suggestions: the heading, then the suggested improvements, numbered. */
+export function buildReviewFeedback(suggestions: string[]): string {
+  if (suggestions.length === 0) return '';
+  const numbered = suggestions.map((item, position) => `${position + 1}. ${item}`).join('\n');
+  return `${summaryText.review.commentLabel('suggestions')}:\n${numbered}`;
+}

@@ -4,15 +4,13 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
-import { AlertTriangle, ChevronDown, FileText, Link2, ListChecks, Loader2, RefreshCw, Sparkles, X } from 'lucide-react';
+import { ChevronDown, FileText, Link2, ListChecks, Loader2, RefreshCw, Sparkles, X } from 'lucide-react';
 import Badge from '../../ui/Badge';
 import Button from '../../ui/Button';
-import Card from '../../ui/Card';
 import LoadingSkeleton from '../../ui/LoadingSkeleton';
 import { checkpointSummaryApi } from '../../../api/checkpointSummaryApi';
 import CheckpointProgressBlock from './CheckpointProgressBlock';
 import CheckpointVersionChangesBlock from './CheckpointVersionChanges';
-import { FigureConflicts } from './ai-summary/FigureNotes';
 import { useFigureHistory } from './ai-summary/useFigureHistory';
 import { FileRow } from './ai-summary/FileSummaryRow';
 import { RequirementEvidence } from './ai-summary/RequirementEvidence';
@@ -21,12 +19,12 @@ import { SummaryActionsContext } from './ai-summary/summaryContext';
 import { SectionLabel } from './ai-summary/SummaryParts';
 import { parseApiError } from '../../../utils/apiError';
 import {
-  comparedCheckpointsText, figureHistoryHasNews, hasReplacedFiles, hasWorkInProgress, isFileSelectable, isSummaryFeatureVisible,
+  comparedCheckpointsText, hasReplacedFiles, hasWorkInProgress, isFileSelectable, isSummaryFeatureVisible,
   keepSelectable, nextSummaryPollDelay, selectableFileIds, summaryErrorMessage, summaryEtaText, summaryStatusBadges, summaryStatusCounts,
-  overviewHeadline, withFeedback,
+  overviewHeadline,
 } from '../../../utils/checkpointSummary';
 import { summaryText } from '../../../utils/summaryText';
-import type { CheckpointSummary, SummaryFeedback } from '../../../types/checkpointSummary';
+import type { CheckpointSummary } from '../../../types/checkpointSummary';
 
 interface CheckpointAiSummaryCardProps {
   teamId: string;
@@ -53,12 +51,8 @@ export default function CheckpointAiSummaryCard({ teamId, checkpointNumber, onOp
   const [requesting, setRequesting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const busyRef = useRef(false);
-  // Rating a summary has its own lock: it must not wait for, or block, a request to summarise files.
   const actionControllerRef = useRef<AbortController | null>(null);
   const retryControllerRef = useRef<AbortController | null>(null);
-  const [ratingFileId, setRatingFileId] = useState<string | null>(null);
-  const ratingRef = useRef(false);
-  const ratingControllerRef = useRef<AbortController | null>(null);
   // Figures against earlier checkpoints are read only once the card is open.
   const history = useFigureHistory(teamId, checkpointNumber, expanded && summary?.enabled === true);
 
@@ -108,32 +102,7 @@ export default function CheckpointAiSummaryCard({ teamId, checkpointNumber, onOp
   useEffect(() => () => {
     actionControllerRef.current?.abort();
     retryControllerRef.current?.abort();
-    ratingControllerRef.current?.abort();
   }, []);
-
-  // The verdict is shown only after the server has kept it, so the buttons never claim something that was not saved.
-  const rate = useCallback(async (fileId: string, feedback: SummaryFeedback | null) => {
-    if (ratingRef.current) return;
-    ratingRef.current = true;
-    setRatingFileId(fileId);
-    const controller = new AbortController();
-    ratingControllerRef.current = controller;
-    const generationId = summary?.files.find((file) => file.fileId === fileId)?.generationId ?? null;
-    try {
-      if (feedback) await checkpointSummaryApi.setFeedback(teamId, checkpointNumber, fileId,
-        { ...feedback, generationId }, controller.signal);
-      else await checkpointSummaryApi.clearFeedback(teamId, checkpointNumber, fileId, generationId, controller.signal);
-      setSummary((current) => (current ? withFeedback(current, fileId, feedback, generationId) : current));
-    } catch (error) {
-      if (axios.isCancel(error)) return;
-      const code = parseApiError(error, '').code;
-      toast.error(summaryErrorMessage(code));
-      if (code === 'WORKSPACE_CONCURRENCY_CONFLICT') await load(controller.signal);
-    } finally {
-      ratingRef.current = false;
-      if (!controller.signal.aborted) setRatingFileId(null);
-    }
-  }, [teamId, checkpointNumber, summary, load]);
 
   const retryLoad = () => {
     retryControllerRef.current?.abort();
@@ -198,13 +167,9 @@ export default function CheckpointAiSummaryCard({ teamId, checkpointNumber, onOp
   const counts = summaryStatusCounts(files);
   const busy = requesting || cancelling;
   const eta = summaryEtaText(summary);
-  const actions = { onOpenFile, onQuote, onRate: rate, ratingFileId };
+  const actions = { onOpenFile, onQuote };
   // A checkpoint with a single file shows its requirements in the file's own summary, open; the combined list of the overview would repeat them.
   const singleFile = files.length === 1;
-  const conflictsAcrossFiles = summary?.conflicts ?? [];
-  const conflictsBeforeThisCheckpoint = history?.conflicts ?? [];
-  const uncheckedEarlierFiles = history && figureHistoryHasNews(history) ? history.uncheckedFiles : [];
-  const needsAttention = conflictsAcrossFiles.length > 0 || conflictsBeforeThisCheckpoint.length > 0 || uncheckedEarlierFiles.length > 0;
   const replacedFiles = summary?.enabled === true && hasReplacedFiles(files.map((file) => ({ name: file.name })));
   const comparedWithoutDifferences = Boolean(history && history.comparedCheckpoints.length > 0 && history.conflicts.length === 0);
   const overviewRequirements = singleFile ? [] : (summary?.requirements ?? []);
@@ -289,7 +254,6 @@ export default function CheckpointAiSummaryCard({ teamId, checkpointNumber, onOp
                       maxCharacters={summary.filePromptCharacters}
                       disabled={busy || !summary.enabled}
                       autoOpen={singleFile}
-                      requirementsOpen={singleFile}
                     />
                   ))}
                 </ul>
@@ -313,15 +277,6 @@ export default function CheckpointAiSummaryCard({ teamId, checkpointNumber, onOp
                   )}
                   {inProgress && <span className="text-caption text-slate-500">{eta ? `${eta}. ` : ''}{text.queueNote}</span>}
                 </div>
-              )}
-
-              {needsAttention && (
-                <Card tone="inset" padding="p-4" hover={false} className="space-y-4">
-                  <SectionLabel icon={AlertTriangle}>{text.needsAttention}</SectionLabel>
-                  <FigureConflicts conflicts={conflictsAcrossFiles} acrossFiles />
-                  <FigureConflicts conflicts={conflictsBeforeThisCheckpoint} earlier />
-                  {uncheckedEarlierFiles.length > 0 && <p className="text-caption text-slate-500">{text.uncheckedFiles(uncheckedEarlierFiles)}</p>}
-                </Card>
               )}
 
               {hasOverview && (

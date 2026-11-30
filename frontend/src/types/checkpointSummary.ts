@@ -29,6 +29,7 @@ export interface FileRequirementFinding {
   evidence: string | null;
   /** The page (PDF) or slide (PPTX) of the evidence, when it can be told. */
   evidencePage?: number | null;
+  evidenceLabel?: string | null;
   /** Share of the checkpoint grade, in percent (criteria only). */
   weight?: number | null;
   assessment?: CriterionAssessment;
@@ -51,7 +52,31 @@ export interface StatusItem {
 }
 
 /** Worked out from the file text without the AI model, so it is available seconds after a file is queued. */
+/** A point for the reviewer found by rules from the file itself; the screen words it from the code. */
+export type ReviewFindingCode = 'Placeholder' | 'NotFound' | 'Pending' | 'NoRevenue' | 'Stale' | 'PercentSum' | 'Conflict' | 'NameMismatch';
+export interface ReviewFinding {
+  code: ReviewFindingCode;
+  items: string[];
+  count: number;
+  quote?: string | null;
+  page?: number | null;
+  /** A short heading for the quote (the title of its page), shown with the page like a line of a table of contents. */
+  label?: string | null;
+  /** When a point rests on several lines of the file (each unfinished item, each value of a figure that disagrees): one quote and page each. */
+  evidence?: { text: string; quote: string; page: number | null; label?: string | null }[];
+}
+
+/** A sentence of the file addressed to the AI; shown to the reviewer as plain text, never used for the summary. */
+export interface IgnoredInstruction {
+  text: string;
+  page?: number | null;
+  label?: string | null;
+  /** Written in white or very small text, so a reader of the file would not see it. */
+  hidden?: boolean;
+}
+
 export interface FilePreview {
+  weaknesses?: ReviewFinding[];
   highlights: string[];
   /** The page or slide of each key sentence (0 when unknown), in the same order. */
   highlightPages?: number[];
@@ -62,11 +87,23 @@ export interface FilePreview {
   statusItems: StatusItem[];
   /** Sentences addressed to the AI (orders, requests for a grade) that were left out before summarising. */
   ignoredInstructions?: number;
+  /** The file is longer than the part that was read: only its first part was checked. */
+  inputCut?: boolean;
+  /** The first of those sentences with their page, so the reviewer can read what the file said to the AI. */
+  ignoredInstructionItems?: IgnoredInstruction[];
   /** Mostly images or diagrams: only titles and a few lines of text could be read. */
   littleText: boolean;
 }
 
+/** The Vietnamese of a key point the AI wrote in the language of an English document; `text` is the key point as stored. */
+export interface KeyPointTranslation {
+  text: string;
+  vietnamese: string;
+}
+
 export interface FileSummaryContent {
+  weaknesses?: ReviewFinding[];
+  keyPointTranslations?: KeyPointTranslation[];
   overview: string;
   /** An original source excerpt is shown when the generated overview could not be verified. */
   overviewFromSource?: boolean;
@@ -85,6 +122,10 @@ export interface FileSummaryContent {
   statusItems: StatusItem[];
   /** Sentences addressed to the AI (orders, requests for a grade) that were left out before summarising. */
   ignoredInstructions?: number;
+  /** The file is longer than the part that was read: only its first part was checked. */
+  inputCut?: boolean;
+  /** The first of those sentences with their page, so the reviewer can read what the file said to the AI. */
+  ignoredInstructionItems?: IgnoredInstruction[];
   /** Mostly images or diagrams: only titles and a few lines of text could be read. */
   littleText: boolean;
 }
@@ -93,6 +134,7 @@ export interface SummaryClaimEvidence {
   text: string;
   quote: string;
   page: number | null;
+  label?: string | null;
 }
 
 export type SummaryFeedbackRating = 'Helpful' | 'NotHelpful';
@@ -141,6 +183,7 @@ export interface CheckpointRequirementFinding {
   evidence: string | null;
   /** The page (PDF) or slide (PPTX) of the evidence, when it can be told. */
   evidencePage?: number | null;
+  evidenceLabel?: string | null;
   /** The file the evidence was quoted from. */
   source: string | null;
   /** The id of that file, so it can be opened at the evidence page. */

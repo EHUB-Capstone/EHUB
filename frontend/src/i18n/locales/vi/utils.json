@@ -462,7 +462,68 @@
     "chooseBetweenOneAndFiveFiles": "Hãy chọn từ một đến năm tệp để tóm tắt.",
     "youHaveRequestedTooManySummaries": "Bạn đã yêu cầu quá nhiều bản tóm tắt trong giờ qua. Vui lòng đợi rồi thử lại.",
     "youDoNotHaveAccessTo": "Bạn không có quyền truy cập tóm tắt AI của nhóm này.",
-    "theAiSummaryCouldNotBe": "Không thể tải tóm tắt AI. Vui lòng thử lại."
+    "theAiSummaryCouldNotBe": "Không thể tải tóm tắt AI. Vui lòng thử lại.",
+    "review": {
+      "strengths": "Ưu điểm",
+      "weaknesses": "Nhược điểm",
+      "suggestions": "Gợi ý chỉnh sửa",
+      "caption": "Do AI và các luật kiểm tra trên file tạo ra. Hãy đối chiếu với nguồn.",
+      "quickCaption": "Do các luật kiểm tra trên file tìm ra. Phần tổng quan và ưu điểm sẽ có khi AI viết xong.",
+      "details": "Chi tiết đối chiếu rubric và số liệu",
+      "showQuote": "Xem trích dẫn",
+      "noWeaknesses": "Các luật kiểm tra chưa phát hiện điểm nào cần lưu ý. Hãy tự đọc file để đánh giá thêm.",
+      "more": "và {{count}} mục khác",
+      "Placeholder": {
+        "title": "Phần minh chứng còn để trống",
+        "detail": "{{count}} dòng vẫn là ghi chú giữ chỗ, chưa có nội dung thật: {{items}}.",
+        "suggestion": "Điền nội dung hoặc link minh chứng cho: {{items}}."
+      },
+      "NotFound": {
+        "title": "Một số mục chưa được nhắc tới",
+        "detail": "File này chưa nhắc tới: {{items}}.",
+        "suggestion": "Bổ sung nội dung về: {{items}}."
+      },
+      "Pending": {
+        "title": "Còn việc chưa làm",
+        "detail": "Chính file ghi {{count}} việc ở trạng thái PENDING (chưa làm). Xem trích dẫn bên dưới.",
+        "suggestion": "Hoàn thành, hoặc nêu mốc thời gian cho, các việc file còn ghi là PENDING."
+      },
+      "Conflict": {
+        "title": "Số liệu cần làm rõ",
+        "detail": "{{items}} được ghi bằng các giá trị khác nhau: {{values}}. Có thể là hai mốc khác nhau (giả định và mục tiêu), hoặc là nhầm lẫn.",
+        "suggestion": "Làm rõ {{items}} ({{values}}): ghi rõ mỗi giá trị ứng với mốc hay giả định nào, hoặc thống nhất về một giá trị."
+      },
+      "commentLabels": {
+        "suggestions": "Gợi ý chỉnh sửa"
+      },
+      "NameMismatch": {
+        "title": "Tên nhóm ghi khác nhau",
+        "detail": "File ghi tên nhóm theo các cách khác nhau: {{items}}. Có thể là tên kèm mã lớp, nhưng nên thống nhất.",
+        "suggestion": "Thống nhất cách ghi tên nhóm ({{items}}), hoặc ghi rõ tên nào là tên chính thức."
+      },
+      "subjects": {
+        "conversionRate": "Tỷ lệ chuyển đổi",
+        "grossMargin": "Biên lợi nhuận gộp",
+        "churnRate": "Tỷ lệ rời bỏ",
+        "equityOffered": "Tỷ lệ cổ phần chào bán",
+        "budgetShare": "Tỷ trọng ngân sách"
+      },
+      "NoRevenue": {
+        "title": "Chưa có doanh thu hoặc khách trả tiền",
+        "detail": "Chính file ghi chưa có doanh thu hoặc khách trả tiền. Xem trích dẫn bên dưới.",
+        "suggestion": "Nêu kế hoạch và mốc thời gian để có khách trả tiền đầu tiên, hoặc giải thích vì sao chưa có."
+      },
+      "Stale": {
+        "title": "Dữ liệu hoặc hệ thống có dấu hiệu đã ngừng",
+        "detail": "File ghi dữ liệu hoặc một thành phần của hệ thống đã ngừng, hoặc không được cập nhật từ một mốc. Xem trích dẫn bên dưới.",
+        "suggestion": "Khởi động lại việc cập nhật dữ liệu và ghi rõ ngày cập nhật gần nhất."
+      },
+      "PercentSum": {
+        "title": "Các tỷ lệ cộng lại không ra 100%",
+        "detail": "Trong một câu, các tỷ lệ {{items}} cộng lại ra {{count}}% thay vì 100%.",
+        "suggestion": "Kiểm tra lại các tỷ lệ {{items}}: thiếu một phần hay tính sai (đang là {{count}}%)."
+      }
+    }
   },
   "taskLimits": {
     "titleMustBeCharactersOrFewer": "Tiêu đề không được vượt quá {{TASK_TITLE_MAX_LENGTH}} ký tự.",
