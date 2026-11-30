@@ -1,130 +1,136 @@
-// One file of the checkpoint: its row (status, select, retry) and, when opened, the summary the AI wrote for it with what the
-// quick view found without the AI.
+// One file of the checkpoint: its row (status, select, retry) and, when opened, what the reviewer reads about it: the overview, strengths and
+// weaknesses, then the rubric details (closed), and at the end a comment and suggested improvements that can be put into the feedback box.
 import { useContext, useId, useState } from 'react';
-import { ChevronDown, HelpCircle, Loader2, MessageSquarePlus, Quote, RefreshCw, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { ChevronDown, Loader2, MessageSquarePlus, RefreshCw } from 'lucide-react';
 import Badge from '../../../ui/Badge';
 import Button from '../../../ui/Button';
 import {
-  canOpenFile, canRateSummary, fileStatusView, formatSummaryTime, isFileInProgress, isFileSelectable, isSearchable, nextFeedback,
-  summaryErrorMessage, SUMMARY_FEEDBACK_REASONS,
+  buildReviewFeedback, canOpenFile, fileStatusView, formatSummaryTime, isFileInProgress, isFileSelectable, isSearchable,
+  reviewFindingViews, summaryErrorMessage,
 } from '../../../../utils/checkpointSummary';
+import type { ReviewFindingView } from '../../../../utils/checkpointSummary';
 import { summaryText } from '../../../../utils/summaryText';
-import type {
-  FigureConflict, FileRequirementFinding, FileSummary, StatusItem, SummaryFeedbackRating, SummaryFeedbackReason,
-} from '../../../../types/checkpointSummary';
-import { FigureConflicts, StatusLines } from './FigureNotes';
+import type { FileRequirementFinding, FileSummary } from '../../../../types/checkpointSummary';
 import { RequirementEvidence } from './RequirementEvidence';
+import { ReviewSections, type Strength } from './ReviewSections';
 import { SummaryActionsContext } from './summaryContext';
-import { ActionChip, IgnoredInstructionsNote, LittleTextNote, Quoted, SectionLabel } from './SummaryParts';
+import { ActionChip, IgnoredInstructionsNote, InputCutNote, LittleTextNote, Quoted } from './SummaryParts';
 import { useTranslation } from 'react-i18next';
 
-interface QuickViewProps {
-  highlights: string[];
-  highlightPages?: number[];
+interface DetailsProps {
   requirements: FileRequirementFinding[];
-  conflicts: FigureConflict[];
-  statusItems: StatusItem[];
   fileId: string;
   fileName: string;
-  /** True for the only file of a checkpoint: its requirements are the checkpoint's, so they are shown without a click. */
-  requirementsOpen: boolean;
 }
 
-function QuickView({ highlights, highlightPages, requirements, conflicts, statusItems, fileId, fileName, requirementsOpen }: QuickViewProps) {
+/** The rubric criteria and checkpoint requirements with where each is found in the file, closed until a reviewer wants it. */
+function ReviewDetails({ requirements, fileId, fileName }: DetailsProps) {
   const searchable = requirements.filter(isSearchable);
+  if (requirements.length === 0) return null;
   return (
-    <>
-      <StatusLines items={statusItems} />
-      <FigureConflicts conflicts={conflicts} />
-      {requirements.length > 0 && (
-        <details className="text-body-sm text-slate-700" open={requirementsOpen || undefined}>
-          <summary className="cursor-pointer py-2 font-medium">
-            {summaryText.file.evidenceByRequirement(searchable.filter((item) => item.finding === 'Related').length, searchable.length)}
-          </summary>
-          <RequirementEvidence items={requirements} scope="file" fileId={fileId} fileName={fileName} />
-        </details>
-      )}
-      {highlights.length > 0 && (
-        <div className="space-y-2">
-          <SectionLabel icon={Quote}>{summaryText.file.keySentences}</SectionLabel>
-          {highlights.map((sentence, position) => (
-            <Quoted key={sentence} text={sentence} fileId={fileId} fileName={fileName} page={highlightPages?.[position] || null} />
-          ))}
-        </div>
-      )}
-    </>
+    <details className="text-body-sm text-slate-700">
+      <summary className="cursor-pointer py-2 font-medium">
+        {summaryText.review.details}
+        {searchable.length > 0 && <span className="ml-2 text-caption font-normal text-slate-500">
+          {summaryText.file.evidenceByRequirement(searchable.filter((item) => item.finding === 'Related').length, searchable.length)}
+        </span>}
+      </summary>
+      <div className="pt-1">
+        <RequirementEvidence items={requirements} scope="file" fileId={fileId} fileName={fileName} />
+      </div>
+    </details>
   );
 }
 
-/** "Was this summary useful?" The answer is kept per reviewer and is how the quality of the summaries is measured. */
-function FeedbackBar({ file }: { file: FileSummary }) {
-  const { onRate, ratingFileId } = useContext(SummaryActionsContext);
-  if (!onRate || !canRateSummary(file)) return null;
-  const text = summaryText.feedback;
-  const current = file.myFeedback ?? null;
-  const saving = ratingFileId === file.fileId;
-  const press = (rating: SummaryFeedbackRating, reason: SummaryFeedbackReason | null = null) =>
-    onRate(file.fileId, nextFeedback(current, rating, reason));
-  const buttonClass = (active: boolean) =>
-    `inline-flex h-9 w-9 items-center justify-center rounded-lg border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:cursor-wait disabled:opacity-60 ${
-      active ? 'border-primary-600 bg-primary-50 text-primary-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`;
+/**
+ * The end of a summary: the suggested improvements, one for each weakness, with one button that puts them into the feedback box of the
+ * checkpoint to be edited and sent.
+ */
+function ReviewConclusion({ weaknesses, caption }: { weaknesses: ReviewFindingView[]; caption?: string }) {
+  const { onQuote } = useContext(SummaryActionsContext);
+  const text = summaryText.review;
+  const suggestions = weaknesses.map((item) => item.suggestion);
   return (
-    <div className="space-y-2 border-t border-slate-200 pt-3" role="group" aria-label={text.group}>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-body-sm text-slate-600">{text.question}</span>
-        <button type="button" className={buttonClass(current?.rating === 'Helpful')} aria-pressed={current?.rating === 'Helpful'}
-          aria-label={text.useful} title={text.useful} disabled={saving} onClick={() => press('Helpful')}>
-          <ThumbsUp className="h-4 w-4" aria-hidden="true" />
-        </button>
-        <button type="button" className={buttonClass(current?.rating === 'NotHelpful')} aria-pressed={current?.rating === 'NotHelpful'}
-          aria-label={text.notUseful} title={text.notUseful} disabled={saving} onClick={() => press('NotHelpful')}>
-          <ThumbsDown className="h-4 w-4" aria-hidden="true" />
-        </button>
-        {saving && <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" aria-hidden="true" />}
-        {current && !saving && <span className="text-caption text-slate-500" role="status">{text.saved}</span>}
-      </div>
-      {current?.rating === 'NotHelpful' && (
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={text.whyGroup}>
-          <span className="text-caption text-slate-500">{text.why}</span>
-          {SUMMARY_FEEDBACK_REASONS.map((reason) => (
-            <button key={reason.value} type="button" aria-pressed={current.reason === reason.value} disabled={saving}
-              onClick={() => press('NotHelpful', reason.value)}
-              className={`min-h-9 rounded-full border px-3 text-caption transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:cursor-wait disabled:opacity-60 ${
-                current.reason === reason.value ? 'border-primary-600 bg-primary-50 text-primary-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>
-              {reason.label}
-            </button>
-          ))}
-        </div>
+    <div className="space-y-4">
+      {suggestions.length > 0 && (
+        <section className="space-y-1.5" aria-label={text.suggestions}>
+          <h4 className="text-body-sm font-semibold text-slate-900">{text.suggestions}</h4>
+          <ol className="list-decimal space-y-1 pl-5 text-body-sm text-slate-700">
+            {suggestions.map((item, position) => <li key={`${position}-${item}`}>{item}</li>)}
+          </ol>
+          {onQuote && (
+            <ActionChip icon={MessageSquarePlus} onClick={() => onQuote(buildReviewFeedback(suggestions))} label={summaryText.common.addToFeedback}>
+              {summaryText.common.feedback}
+            </ActionChip>
+          )}
+        </section>
       )}
+      <p className="text-caption text-slate-500">{caption ?? text.caption}</p>
     </div>
   );
 }
 
-/** The summary of one file, shown when its row is opened. While the AI is still writing, the quick view is shown. */
-function FileSummaryDetails({ file, maxCharacters, requirementsOpen }: { file: FileSummary; maxCharacters: number; requirementsOpen: boolean }) {
+// How many of the file's key sentences stand in for the overview while the AI is still writing it.
+const QUICK_VIEW_SENTENCES = 3;
+
+/**
+ * The sentences the rules took from the file as the most informative, with their page, shown in the place of the overview while the AI
+ * is still writing it. They are not a summary; the finished summary replaces them and does not repeat them.
+ */
+function QuickViewSentences({ highlights, pages, fileId, fileName }: { highlights: string[]; pages?: number[]; fileId: string; fileName: string }) {
+  const shown = highlights.slice(0, QUICK_VIEW_SENTENCES);
+  if (shown.length === 0) return null;
+  return (
+    <section className="space-y-1.5" aria-label={summaryText.file.keySentences}>
+      <h4 className="text-body-sm font-semibold text-slate-900">{summaryText.file.keySentences}</h4>
+      <div className="space-y-1.5">
+        {shown.map((sentence, position) => (
+          <Quoted key={`${position}-${sentence}`} text={sentence} fileId={fileId} fileName={fileName} page={pages?.[position] || null} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** The summary of one file, shown when its row is opened. While the AI is still writing, what the rules found is shown. */
+function FileSummaryDetails({ file, maxCharacters }: { file: FileSummary; maxCharacters: number }) {
   const text = summaryText.file;
-  const { onQuote } = useContext(SummaryActionsContext);
   if (file.status === 'Failed') return <p className="text-body-sm text-danger-dark">{summaryErrorMessage(file.errorCode)}</p>;
   const content = file.content;
   if (!content) {
     if (!file.preview) return null;
+    const preview = file.preview;
+    const quickWeaknesses = reviewFindingViews(preview.weaknesses);
     return (
       <div className="space-y-3">
         <p className="flex items-center gap-2 text-caption text-slate-500" role="status">
           <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" aria-hidden="true" />
           {text.quickViewWaiting}
         </p>
-        <IgnoredInstructionsNote count={file.preview.ignoredInstructions} />
-        {file.preview.littleText && <LittleTextNote />}
-        <QuickView highlights={file.preview.highlights} highlightPages={file.preview.highlightPages} requirements={file.preview.requirements}
-          conflicts={file.preview.conflicts ?? []} statusItems={file.preview.statusItems ?? []} fileId={file.fileId} fileName={file.name}
-          requirementsOpen={requirementsOpen} />
+        <IgnoredInstructionsNote count={file.preview.ignoredInstructions} items={file.preview.ignoredInstructionItems}
+          fileId={file.fileId} fileName={file.name} />
+        <InputCutNote show={preview.inputCut} />
+        {preview.littleText && <LittleTextNote />}
+        <QuickViewSentences highlights={preview.highlights} pages={preview.highlightPages} fileId={file.fileId} fileName={file.name} />
+        <ReviewSections strengths={[]} weaknesses={quickWeaknesses} fileId={file.fileId}
+          fileName={file.name} complete={false} />
+        <ReviewDetails requirements={preview.requirements} fileId={file.fileId} fileName={file.name} />
+        <ReviewConclusion weaknesses={quickWeaknesses} caption={summaryText.review.quickCaption} />
       </div>
     );
   }
+  // What the AI wrote, in Vietnamese when the document is English and the translation was kept.
+  const strengths: Strength[] = content.keyPoints.map((point) => {
+    const evidence = content.keyPointEvidence?.find((item) => item.text === point);
+    const vietnamese = content.keyPointTranslations?.find((item) => item.text === point)?.vietnamese;
+    return { text: vietnamese ?? point, quote: evidence?.quote ?? null, page: evidence?.page ?? null };
+  });
+  const weaknesses = reviewFindingViews(content.weaknesses);
   return (
-    <div className="space-y-3">
-      <IgnoredInstructionsNote count={content.ignoredInstructions} />
+    <div className="space-y-4">
+      <IgnoredInstructionsNote count={content.ignoredInstructions} items={content.ignoredInstructionItems}
+        fileId={file.fileId} fileName={file.name} />
+      <InputCutNote show={content.inputCut} />
       {content.littleText && <LittleTextNote />}
       {content.overviewFromSource && <p className="text-caption text-slate-500">{text.overviewFromSource}</p>}
       {/* What the AI wrote about the submission stays in the language of the submission. */}
@@ -137,48 +143,13 @@ function FileSummaryDetails({ file, maxCharacters, requirementsOpen }: { file: F
           ))}</div>
         </details>
       )}
-      {content.keyPoints.length > 0 && (
-        <ul className="list-disc space-y-1 pl-5 text-body-sm text-slate-700">
-          {content.keyPoints.map((point) => {
-            const evidence = content.keyPointEvidence?.find((item) => item.text === point);
-            return <li key={point}>
-              {point}
-              {evidence && <details className="mt-1 text-caption text-slate-600">
-                <summary className="cursor-pointer py-1 font-medium">{text.showEvidence}</summary>
-                <Quoted text={evidence.quote} fileId={file.fileId} fileName={file.name} page={evidence.page} />
-              </details>}
-            </li>;
-          })}
-        </ul>
-      )}
-      <QuickView highlights={content.highlights} highlightPages={content.highlightPages} requirements={content.requirements}
-        conflicts={content.conflicts ?? []} statusItems={content.statusItems ?? []} fileId={file.fileId} fileName={file.name}
-        requirementsOpen={requirementsOpen} />
-      {content.questions.length > 0 && (
-        <div className="space-y-2">
-          <SectionLabel icon={HelpCircle}>{text.questions}</SectionLabel>
-          <ul className="list-disc space-y-1 pl-5 text-body-sm text-slate-700">
-            {content.questions.map((question) => (
-              <li key={question}>
-                {question}
-                {/* A question can be put into the comment box of the checkpoint, to be asked of the team. */}
-                {onQuote && (
-                  <span className="ml-2 inline-block align-middle">
-                    <ActionChip icon={MessageSquarePlus} onClick={() => onQuote(question)} label={summaryText.common.addToFeedback}>
-                      {summaryText.common.feedback}
-                    </ActionChip>
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <ReviewSections strengths={strengths} weaknesses={weaknesses} fileId={file.fileId} fileName={file.name} complete />
+      <ReviewDetails requirements={content.requirements} fileId={file.fileId} fileName={file.name} />
+      <ReviewConclusion weaknesses={weaknesses} />
       <p className="text-caption text-slate-500">
         {file.inputTruncated && text.longFile(maxCharacters)}
         {file.generatedAt && text.summarisedAt(formatSummaryTime(file.generatedAt))}
       </p>
-      <FeedbackBar file={file} />
     </div>
   );
 }
@@ -192,11 +163,9 @@ interface FileRowProps {
   disabled: boolean;
   /** The only file of the checkpoint: its summary is shown without a click once it is ready. */
   autoOpen: boolean;
-  /** Show the requirement list of this file open (the only file of the checkpoint). */
-  requirementsOpen: boolean;
 }
 
-export function FileRow({ file, selected, onToggleSelected, onRetry, maxCharacters, disabled, autoOpen, requirementsOpen }: FileRowProps) {
+export function FileRow({ file, selected, onToggleSelected, onRetry, maxCharacters, disabled, autoOpen }: FileRowProps) {
   const { t } = useTranslation('checkpoint');
   // null until the reviewer opens or closes the row: then the automatic choice applies.
   const [chosen, setChosen] = useState<boolean | null>(null);
@@ -242,7 +211,7 @@ export function FileRow({ file, selected, onToggleSelected, onRetry, maxCharacte
       {open && (
         <div id={regionId} className="border-t border-slate-200 px-4 py-3">
           {refresh && <p className="mb-3 text-body-sm text-slate-600">{text.needsRefresh}</p>}
-          <FileSummaryDetails file={file} maxCharacters={maxCharacters} requirementsOpen={requirementsOpen} />
+          <FileSummaryDetails file={file} maxCharacters={maxCharacters} />
         </div>
       )}
     </li>

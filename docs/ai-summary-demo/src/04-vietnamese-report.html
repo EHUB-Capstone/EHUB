@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>J4U - Báo cáo Checkpoint 1</title>
+<style>
+  @page { size: A4; margin: 22mm 20mm 22mm 20mm; }
+  body { font-family: Arial, "Segoe UI", sans-serif; font-size: 11pt; line-height: 1.55; color: #111; }
+  h1 { font-size: 20pt; margin: 0 0 8pt 0; }
+  h2 { font-size: 15pt; margin: 18pt 0 6pt 0; }
+  h3 { font-size: 12pt; margin: 12pt 0 4pt 0; }
+  p { margin: 4pt 0 6pt 0; }
+  ul { margin: 4pt 0 6pt 0; padding-left: 20pt; }
+  li { margin: 2pt 0; }
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt 0; }
+  th, td { border: 1px solid #888; padding: 4pt 6pt; text-align: left; vertical-align: top; font-size: 10.5pt; }
+  th { background: #eee; }
+  .pb { page-break-before: always; }
+  .cover { text-align: center; padding-top: 70pt; }
+  .cover h1 { font-size: 26pt; }
+  .cover p { margin: 6pt 0; }
+  .cover .members { display: inline-block; text-align: left; margin-top: 14pt; }
+  .caption { font-size: 10pt; color: #333; margin: 2pt 0 8pt 0; }
+</style>
+</head>
+<body>
+
+<!-- TRANG 1: bìa -->
+<div class="cover">
+  <h1>J4U – SÀN VIỆC LÀM TỰ DO CHO SINH VIÊN</h1>
+  <p><b>BÁO CÁO CHECKPOINT 1</b></p>
+  <p>Mã môn học: EXE101</p>
+  <p>Học kỳ: Fall 2026</p>
+  <p>Tên nhóm: J4U</p>
+  <p>Ý tưởng khởi nghiệp: nền tảng hai bên đáng tin cậy, nơi sinh viên tìm được việc làm ngắn hạn an toàn và doanh nghiệp nhỏ tìm được người hỗ trợ bán thời gian đáng tin cậy.</p>
+  <p>Lĩnh vực khởi nghiệp: HRTech – sàn việc làm tự do cho sinh viên</p>
+  <div class="members">
+    <p>Nguyễn Minh Anh – CEO / Nhóm trưởng</p>
+    <p>Trần Quốc Bảo – CTO</p>
+    <p>Lê Thu Hà – CMO / Phụ trách nghiên cứu</p>
+    <p>Phạm Gia Huy – Thiết kế sản phẩm và trải nghiệm người dùng</p>
+    <p>Võ Khánh Linh – Vận hành và đối tác</p>
+  </div>
+  <p style="margin-top:30pt">Thành phố Hồ Chí Minh, tháng 11 năm 2026</p>
+</div>
+
+<!-- TRANG 2: tóm tắt -->
+<div class="pb">
+<h2>1. Tóm tắt</h2>
+<p>J4U là một sàn việc làm hai bên trên nền tảng web, kết nối sinh viên đại học tại Thành phố Hồ Chí Minh với các doanh nghiệp nhỏ và cá nhân cần hỗ trợ ngắn hạn như nhân viên sự kiện, gia sư, người hỗ trợ nội dung và giao hàng. J4U giải quyết hai vấn đề khiến công việc ngắn hạn hiện nay thiếu an toàn: tin tuyển dụng không đáng tin cậy, và tiền công đến trễ hoặc không đủ.</p>
+<p>Trong checkpoint này, nhóm đã khảo sát 120 sinh viên, phỏng vấn 12 chủ doanh nghiệp nhỏ, xây dựng một bản mẫu web hoạt động và chạy thử nghiệm trong ba tuần. Thử nghiệm đạt 85 tài khoản sinh viên và 30 tin đăng việc làm, đồng thời 14 công việc đã hoàn thành với doanh nghiệp và sinh viên đều đã được xác minh.</p>
+<p>Nghiên cứu xác nhận rằng niềm tin, chứ không phải số lượng việc làm, là vấn đề chính cần giải quyết. Việc còn mở lớn nhất là xác minh thẻ sinh viên tự động: tính năng này chưa được xây dựng và nhóm đang kiểm tra hồ sơ bằng tay.</p>
+
+<h2>2. Ý tưởng khởi nghiệp</h2>
+<h3>2.1 J4U làm gì</h3>
+<p>J4U là sàn việc làm đáng tin cậy cho công việc ngắn hạn. Doanh nghiệp nhỏ đăng việc kèm tiền công và thời gian. Sinh viên đã được xác minh ứng tuyển, hai bên xác nhận công việc và khoản thanh toán trên nền tảng, rồi đánh giá lẫn nhau sau khi làm xong. Lịch sử đánh giá và việc xác minh khiến mỗi công việc sau an toàn hơn công việc trước.</p>
+<h3>2.2 Người dùng mục tiêu</h3>
+<ul>
+  <li><b>Sinh viên:</b> sinh viên đại học chính quy tại Thành phố Hồ Chí Minh muốn có thu nhập linh hoạt từ các công việc kéo dài hai đến tám giờ, như nhân viên sự kiện, dạy kèm, hỗ trợ nội dung và phụ việc cửa hàng.</li>
+  <li><b>Doanh nghiệp nhỏ và cá nhân:</b> quán cà phê, cửa hàng, đơn vị tổ chức sự kiện, trung tâm dạy kèm và người bán hàng trực tuyến cần người hỗ trợ bán thời gian đáng tin cậy trong thời gian ngắn.</li>
+</ul>
+</div>
+
+<!-- TRANG 3 -->
+<div class="pb">
+<h3>2.3 Giá trị mang lại</h3>
+<p>Với sinh viên, J4U mang đến nhà tuyển dụng đã được kiểm tra tài khoản, điều khoản tiền công rõ ràng trước khi nhận việc, hồ sơ xác nhận khi được thanh toán và lịch sử đánh giá tăng dần sau mỗi công việc hoàn thành.</p>
+<p>Với doanh nghiệp, J4U mang đến hồ sơ sinh viên có trường học và thẻ sinh viên đã được xác minh, việc ghép người nhanh vì ứng viên đã được lọc, và lịch sử đánh giá cho biết ai đáng tin cậy trước khi tuyển.</p>
+<h3>2.4 J4U hoạt động thế nào</h3>
+<table>
+  <tr><th>Bước</th><th>Điều xảy ra</th></tr>
+  <tr><td>1</td><td>Doanh nghiệp đăng việc kèm tiền công, ngày làm và số giờ.</td></tr>
+  <tr><td>2</td><td>Đội ngũ J4U kiểm tra tài khoản doanh nghiệp trước khi tin đăng được hiển thị.</td></tr>
+  <tr><td>3</td><td>Sinh viên đã xác minh ứng tuyển, doanh nghiệp chọn một hoặc nhiều sinh viên.</td></tr>
+  <tr><td>4</td><td>Hai bên xác nhận điều khoản công việc trước khi làm và xác nhận thanh toán sau khi làm.</td></tr>
+  <tr><td>5</td><td>Hai bên đánh giá lẫn nhau, xây dựng lịch sử tin cậy cho từng hồ sơ.</td></tr>
+</table>
+<h3>2.5 Điểm sáng tạo</h3>
+<p>Điểm sáng tạo của J4U là hệ thống niềm tin hai bên. Các kênh hiện có chỉ kiểm tra một bên hoặc không kiểm tra gì. J4U xác minh cả sinh viên lẫn doanh nghiệp, ghi lại tiền công đã thỏa thuận và giữ một lịch sử đánh giá chung cho cả hai. Bảng dưới đây so sánh J4U với hai kênh mà sinh viên đang dùng.</p>
+<table>
+  <tr><th>Kênh</th><th>Việc ngắn hạn</th><th>Xác minh cả hai bên</th><th>Ghi lại tiền công</th></tr>
+  <tr><td>Nhóm việc làm trên Facebook</td><td>Có</td><td>Không</td><td>Không</td></tr>
+  <tr><td>Trang tuyển dụng phổ thông</td><td>Ít</td><td>Chỉ công ty</td><td>Không</td></tr>
+  <tr><td>J4U</td><td>Có</td><td>Có</td><td>Có</td></tr>
+</table>
+</div>
+
+<!-- TRANG 4: vấn đề -->
+<div class="pb">
+<h2>3. Xác định vấn đề và nghiên cứu</h2>
+<h3>3.1 Phát biểu vấn đề</h3>
+<p>Sinh viên cần thu nhập linh hoạt và doanh nghiệp nhỏ cần nhân sự ngắn hạn chưa có một nơi đáng tin cậy để gặp nhau. Hiện nay họ dùng nhóm Facebook và truyền miệng, nơi thông tin tuyển dụng thiếu tin cậy, tin giả và thanh toán trễ rất phổ biến. Sinh viên bị lừa một lần thường ngừng tìm việc ngắn hạn, còn doanh nghiệp bị bỏ rơi một lần thì ngừng tuyển sinh viên.</p>
+<h3>3.2 Phương pháp nghiên cứu</h3>
+<ul>
+  <li>Khảo sát thử nghiệm bằng Google Forms với 120 sinh viên của ba trường đại học tại Thành phố Hồ Chí Minh, mở trong tám ngày.</li>
+  <li>Phỏng vấn 12 chủ doanh nghiệp nhỏ: quán cà phê, cửa hàng, đội tổ chức sự kiện và trung tâm dạy kèm.</li>
+  <li>Quan sát sáu nhóm việc làm trên Facebook trong 14 ngày. Nhóm đếm được 214 tin đăng, trong đó 37 tin không ghi tiền công.</li>
+</ul>
+<h3>3.3 Kết quả khảo sát</h3>
+<p>Khảo sát thử nghiệm (n = 120 sinh viên tại Thành phố Hồ Chí Minh): 72% muốn có việc ngắn hạn linh hoạt, 58% tìm được việc gần nhất qua nhóm Facebook, 41% từng gặp tin tuyển dụng giả hoặc không rõ ràng, và 35% từng bị trả tiền trễ hoặc không đủ.</p>
+<table>
+  <tr><th>Chỉ số</th><th>Kết quả</th></tr>
+  <tr><td>Sinh viên muốn có việc ngắn hạn linh hoạt</td><td>72% (86 trên 120)</td></tr>
+  <tr><td>Sinh viên tìm được việc gần nhất qua nhóm Facebook</td><td>58% (70 trên 120)</td></tr>
+  <tr><td>Sinh viên từng gặp tin tuyển dụng giả hoặc không rõ</td><td>41% (49 trên 120)</td></tr>
+  <tr><td>Sinh viên từng bị trả tiền trễ hoặc không đủ</td><td>35% (42 trên 120)</td></tr>
+</table>
+<p class="caption">Bảng 1. Kết quả khảo sát sinh viên.</p>
+</div>
+
+<!-- TRANG 5 -->
+<div class="pb">
+<h3>3.4 Kết quả phỏng vấn</h3>
+<p>Chín trong 12 chủ doanh nghiệp cho biết tìm được nhân sự ngắn hạn đáng tin cậy mất hơn hai ngày. Bảy trong 12 người từng có ít nhất một nhân viên không đến làm. Mười trong 12 người cho biết sẽ dùng một nền tảng hiển thị sinh viên đã xác minh cùng các đánh giá trước đó, và sẵn sàng trả một khoản hoa hồng nhỏ cho dịch vụ này.</p>
+<table>
+  <tr><th>Chỉ số</th><th>Kết quả</th></tr>
+  <tr><td>Chủ doanh nghiệp mất hơn hai ngày để tìm nhân sự đáng tin cậy</td><td>9 trên 12</td></tr>
+  <tr><td>Chủ doanh nghiệp từng có nhân viên không đến làm</td><td>7 trên 12</td></tr>
+  <tr><td>Chủ doanh nghiệp sẽ dùng nền tảng có sinh viên đã xác minh</td><td>10 trên 12</td></tr>
+</table>
+<p class="caption">Bảng 2. Kết quả phỏng vấn chủ doanh nghiệp.</p>
+<h3>3.5 Những hiểu biết chính</h3>
+<p>Hiểu biết 1: 41% sinh viên từng gặp tin tuyển dụng giả hoặc không rõ → niềm tin, không phải số lượng việc làm, là vấn đề chính cần giải quyết.</p>
+<p>Hiểu biết 2: 58% tìm được việc gần nhất qua nhóm Facebook → sinh viên vốn đã tìm việc trực tuyến, nên J4U không cần thay đổi thói quen của họ mà chỉ làm cho kênh này an toàn hơn.</p>
+<p>Hiểu biết 3: 7 trên 12 chủ doanh nghiệp từng bị nhân viên bỏ ngang → cả hai bên đều cần lịch sử đánh giá, không chỉ sinh viên.</p>
+<p>Hiểu biết 4: 37 trên 214 tin đăng trong nhóm không ghi tiền công → ghi lại tiền công đã thỏa thuận ngay trên nền tảng sẽ loại bỏ nguồn tranh chấp phổ biến nhất.</p>
+<h3>3.6 Kiểm chứng vấn đề</h3>
+<p>Khảo sát, phỏng vấn và quan sát cùng chỉ ra một vấn đề từ ba hướng: sinh viên không phân biệt được việc tốt với việc giả, và doanh nghiệp không phân biệt được sinh viên đáng tin cậy với người không đáng tin cậy. Vì vậy nhóm kết luận vấn đề là có thật và hệ thống niềm tin hai bên là giải pháp đúng để thử nghiệm bằng một bản mẫu.</p>
+</div>
+
+<!-- TRANG 6: giải pháp -->
+<div class="pb">
+<h2>4. Giải pháp và bản mẫu</h2>
+<h3>4.1 Phạm vi bản mẫu</h3>
+<p>Bản mẫu là một ứng dụng web với các tính năng cốt lõi cần có để thử ý tưởng với người dùng thật:</p>
+<ul>
+  <li>Đăng ký cho sinh viên và doanh nghiệp, mỗi bên có một hồ sơ riêng.</li>
+  <li>Đăng việc kèm tiền công, ngày làm, số giờ và địa điểm.</li>
+  <li>Luồng ứng tuyển và nhận việc, gồm bước xác nhận điều khoản công việc.</li>
+  <li>Xác minh thẻ sinh viên và tài khoản doanh nghiệp, ở phiên bản này được làm bằng tay.</li>
+  <li>Đánh giá sau mỗi công việc, cho cả sinh viên và doanh nghiệp.</li>
+  <li>Công cụ báo cáo và danh sách đen cho tin giả và cho người không đến làm.</li>
+</ul>
+<h3>4.2 Kết quả thử nghiệm</h3>
+<p>Nhóm đã mở bản mẫu cho sinh viên và doanh nghiệp dùng trong ba tuần.</p>
+<table>
+  <tr><th>Chỉ số</th><th>Kết quả</th></tr>
+  <tr><td>Tài khoản sinh viên</td><td>85</td></tr>
+  <tr><td>Tài khoản doanh nghiệp</td><td>18</td></tr>
+  <tr><td>Tin đăng việc làm</td><td>30</td></tr>
+  <tr><td>Lượt ứng tuyển của sinh viên</td><td>112</td></tr>
+  <tr><td>Công việc hoàn thành trong thử nghiệm</td><td>14</td></tr>
+  <tr><td>Điểm đánh giá trung bình của các công việc hoàn thành</td><td>4,6 trên 5</td></tr>
+  <tr><td>Tổng tiền công của các công việc hoàn thành</td><td>6,3 triệu đồng</td></tr>
+</table>
+<p class="caption">Bảng 3. Kết quả thử nghiệm.</p>
+<p>Trong 85 tài khoản sinh viên, 62% đăng ký qua buổi giới thiệu trên lớp, 24% qua các bài đăng trên Facebook và 12% qua bạn bè.</p>
+<p>Cả 14 công việc hoàn thành đều được hai bên đánh giá, và không công việc nào phát sinh tranh chấp thanh toán.</p>
+<p>Thử nghiệm đã nhận việc cho 14 trên 30 tin đăng trong ba tuần, và cả 18 tài khoản doanh nghiệp đều được kiểm tra bằng tay trước tin đăng đầu tiên.</p>
+<h3>4.3 Công nghệ</h3>
+<p>Bản mẫu dùng giao diện React và cơ sở dữ liệu PostgreSQL trên một máy chủ đám mây. Cách này giữ chi phí vận hành thấp trong khi nhóm học hỏi từ người dùng thật, và cùng một mã nguồn có thể phát triển thành sản phẩm hoàn chỉnh.</p>
+</div>
+
+<!-- TRANG 7: thị trường và mô hình -->
+<div class="pb">
+<h2>5. Thị trường và mô hình kinh doanh</h2>
+<h3>5.1 Thị trường</h3>
+<p>Quy mô thị trường dưới đây lấy từ thống kê công khai của các trường đại học và từ ước tính của nhóm. Kết quả thử nghiệm sẽ được dùng để cải thiện các ước tính này.</p>
+<table>
+  <tr><th>Mức thị trường</th><th>Quy mô</th></tr>
+  <tr><td>Sinh viên tại Thành phố Hồ Chí Minh</td><td>khoảng 600.000</td></tr>
+  <tr><td>Sinh viên tìm việc bán thời gian trong học kỳ</td><td>khoảng 150.000</td></tr>
+  <tr><td>Sinh viên hoạt động dự kiến trong năm đầu sau khi ra mắt</td><td>3.000</td></tr>
+</table>
+<h3>5.2 Mô hình kinh doanh</h3>
+<table>
+  <tr><th>Nguồn thu dự kiến</th><th>Mức áp dụng</th></tr>
+  <tr><td>Hoa hồng trên mỗi công việc hoàn thành</td><td>10% tiền công (miễn trong thời gian thử nghiệm)</td></tr>
+  <tr><td>Gói doanh nghiệp đã xác minh</td><td>199.000 đồng mỗi tháng, cho doanh nghiệp đăng hơn 10 việc mỗi tháng</td></tr>
+  <tr><td>Tin đăng nổi bật</td><td>30.000 đồng mỗi tin</td></tr>
+</table>
+<p>Trong thời gian thử nghiệm, khoản thanh toán được trả trực tiếp giữa doanh nghiệp và sinh viên, J4U chỉ ghi lại xác nhận từ cả hai bên. Hoa hồng bắt đầu được thu từ tháng đầu tiên sau khi ra mắt.</p>
+<p>Hiện chưa có khách hàng trả tiền ngoài nhóm.</p>
+<p>Doanh thu hiện tại là 0 đồng, vì hoa hồng được miễn trong thời gian thử nghiệm.</p>
+<h3>5.3 Chi phí và sử dụng kinh phí</h3>
+<table>
+  <tr><th>Khoản chi</th><th>Mỗi tháng</th></tr>
+  <tr><td>Máy chủ và tên miền</td><td>0,8 triệu đồng</td></tr>
+  <tr><td>Công cụ xác minh và liên lạc</td><td>0,6 triệu đồng</td></tr>
+  <tr><td>Tài liệu truyền thông cho các buổi giới thiệu trên lớp</td><td>1,0 triệu đồng</td></tr>
+  <tr><td>Tổng chi phí cố định</td><td>2,4 triệu đồng</td></tr>
+</table>
+<p class="caption">Bảng 4. Chi phí cố định.</p>
+<table>
+  <tr><th>Sử dụng kinh phí hạt giống của môn học (15 triệu đồng)</th><th>Phần</th></tr>
+  <tr><td>Phát triển sản phẩm</td><td>45%</td></tr>
+  <tr><td>Truyền thông trên lớp</td><td>30%</td></tr>
+  <tr><td>Vận hành</td><td>25%</td></tr>
+</table>
+</div>
+
+<!-- TRANG 8: đội ngũ -->
+<div class="pb">
+<h2>6. Vai trò và đóng góp của thành viên</h2>
+<p>Nhóm có năm thành viên, mỗi người có một vai trò riêng. Mỗi thành viên phụ trách một mảng, mọi quyết định được thảo luận trong buổi họp hằng tuần vào thứ Hai và ghi lại trên bảng Kanban của nhóm.</p>
+<p>Nguyễn Minh Anh – CEO / Nhóm trưởng: dẫn dắt dự án, xác định phát biểu vấn đề, điều phối nhóm và trực tiếp thực hiện sáu trong 12 cuộc phỏng vấn doanh nghiệp.</p>
+<p>Trần Quốc Bảo – CTO: thiết kế kiến trúc hệ thống và xây dựng các tính năng đăng việc, ứng tuyển và đánh giá của bản mẫu.</p>
+<p>Lê Thu Hà – CMO / Phụ trách nghiên cứu: thiết kế bảng khảo sát, thu thập 120 phản hồi, phân tích kết quả và tổ chức các buổi giới thiệu cho sinh viên.</p>
+<p>Phạm Gia Huy – Thiết kế sản phẩm và trải nghiệm người dùng: thiết kế các màn hình và thử với 10 sinh viên trước khi mở thử nghiệm; 12 lỗi về khả năng sử dụng được phát hiện đã sửa xong trong một tuần.</p>
+<p>Võ Khánh Linh – Vận hành và đối tác: tuyển 18 doanh nghiệp tham gia thử nghiệm, kiểm tra bằng tay từng tài khoản doanh nghiệp và theo dõi 14 công việc hoàn thành.</p>
+<p>Liên hệ nhóm trưởng: Nguyễn Minh Anh, mã sinh viên SE190001, email minhanh.se190001@example.edu.vn, điện thoại 0901 234 567.</p>
+<h3>6.1 Làm việc nhóm</h3>
+<p>Nhóm họp mỗi thứ Hai trong 45 phút suốt checkpoint. Công việc được chia thành các nhiệm vụ hằng tuần trên bảng Kanban, và cuối mỗi tuần từng thành viên trình bày kết quả của mảng mình. Bất đồng về phạm vi công việc được nhóm trưởng quyết định sau một cuộc thảo luận ngắn, và quyết định được ghi vào biên bản họp.</p>
+</div>
+
+<!-- TRANG 9: tiến độ -->
+<div class="pb">
+<h2>7. Tiến độ và bước tiếp theo</h2>
+<h3>7.1 Tình trạng công việc của checkpoint này</h3>
+<p>ĐÃ XONG: Nghiên cứu vấn đề với 120 phản hồi của sinh viên và 12 cuộc phỏng vấn doanh nghiệp.</p>
+<p>ĐÃ XONG: Bản mẫu web đang hoạt động với 30 tin đăng việc làm và 85 tài khoản sinh viên.</p>
+<p>ĐÃ XONG: Thử nghiệm với 18 doanh nghiệp đã hoàn thành 14 công việc.</p>
+<p>ĐÃ XONG: Mô hình kinh doanh và bảng giá đã được xác định.</p>
+<p>ĐÃ XONG: Công cụ báo cáo và danh sách đen đã hoạt động, ba tin giả thử nghiệm đã bị chặn trong thời gian thử nghiệm.</p>
+<p>ĐÃ XONG: Đánh giá hai chiều đã hoạt động và được dùng cho cả 14 công việc hoàn thành.</p>
+<p>ĐANG LÀM: Thông báo qua email khi sinh viên ứng tuyển một công việc.</p>
+<p>CHƯA LÀM: Xác minh thẻ sinh viên tự động chưa được xây dựng; hồ sơ đang được kiểm tra bằng tay.</p>
+<h3>7.2 Bước tiếp theo</h3>
+<p>Checkpoint 2 (tuần 3 đến 6): xây dựng xác minh thẻ sinh viên tự động và thông báo qua email, rồi mở nền tảng cho 300 sinh viên.</p>
+<p>Checkpoint 3 (tuần 7 đến 10): thêm xác nhận thanh toán trực tuyến và chạy thử nghiệm lần hai với 40 doanh nghiệp.</p>
+
+<h2>8. Rủi ro và cách giảm thiểu</h2>
+<p>Nhóm xác định ba rủi ro chính: lừa đảo và tin giả, thiếu việc làm khi mới ra mắt, và tranh chấp thanh toán.</p>
+<table>
+  <tr><th>Rủi ro</th><th>Cách giảm thiểu</th></tr>
+  <tr><td>Lừa đảo và tin giả</td><td>Xác minh thẻ sinh viên và tài khoản doanh nghiệp, bổ sung công cụ báo cáo và danh sách đen.</td></tr>
+  <tr><td>Quá ít việc khi mới ra mắt</td><td>Tuyển 20 doanh nghiệp trước khi mở nền tảng cho nhiều sinh viên hơn, và đăng việc của doanh nghiệp đối tác trước.</td></tr>
+  <tr><td>Tranh chấp thanh toán</td><td>Hai bên xác nhận điều khoản tiền công trước khi làm và xác nhận thanh toán sau khi làm, nền tảng lưu lại hồ sơ.</td></tr>
+</table>
+</div>
+
+<!-- TRANG 10: bài học và kết luận -->
+<div class="pb">
+<h2>9. Bài học và kết luận</h2>
+<h3>9.1 Bài học</h3>
+<p>Niềm tin quan trọng hơn số lượng việc làm. Cả sinh viên lẫn doanh nghiệp đều cho biết một trải nghiệm xấu là đủ để ngừng dùng một kênh, vì vậy nhóm quyết định xác minh trước, tăng trưởng sau.</p>
+<p>Trò chuyện trực tiếp với chủ doanh nghiệp cho nhiều chi tiết hữu ích hơn khảo sát trực tuyến. Các cuộc phỏng vấn cho thấy vấn đề nhân viên không đến làm, điều mà khảo sát sinh viên không thể cho thấy.</p>
+<p>Một thử nghiệm nhỏ cũng đủ để học hỏi. Mười bốn công việc hoàn thành đã cho thấy những bước nào trong luồng khiến người dùng bối rối, như bước xác nhận điều khoản tiền công, từ rất sớm khi nhóm chưa có nhiều người dùng.</p>
+<h3>9.2 Kết luận</h3>
+<p>Trong checkpoint này nhóm đã kiểm chứng vấn đề bằng 120 phản hồi của sinh viên và 12 cuộc phỏng vấn doanh nghiệp, xây dựng một bản mẫu hoạt động, và chạy thử nghiệm hoàn thành 14 công việc với điểm đánh giá trung bình 4,6 trên 5. Ý tưởng về một sàn việc làm hai bên đáng tin cậy cho công việc ngắn hạn của sinh viên đã rõ ràng, vấn đề được nghiên cứu chứng minh, và công việc đã được chia rõ cho từng người. Checkpoint tiếp theo sẽ tập trung vào việc xác minh tự động và tăng số lượng sinh viên và doanh nghiệp.</p>
+</div>
+
+<!-- TRANG 11: phụ lục A, B -->
+<div class="pb">
+<h2>Phụ lục A. Kết quả khảo sát</h2>
+<p>Bảng khảo sát có tám câu hỏi và 120 phản hồi hợp lệ từ sinh viên của ba trường đại học tại Thành phố Hồ Chí Minh.</p>
+<table>
+  <tr><th>Câu hỏi</th><th>Kết quả</th></tr>
+  <tr><td>C1. Bạn có muốn có việc ngắn hạn linh hoạt trong học kỳ không?</td><td>72% có</td></tr>
+  <tr><td>C2. Bạn tìm được việc gần nhất ở đâu?</td><td>58% nhóm Facebook</td></tr>
+  <tr><td>C3. Bạn từng gặp tin tuyển dụng giả hoặc không rõ ràng chưa?</td><td>41% có</td></tr>
+  <tr><td>C4. Bạn từng bị trả tiền trễ hoặc không đủ chưa?</td><td>35% có</td></tr>
+  <tr><td>C5. Bạn có dùng nền tảng xác minh doanh nghiệp không?</td><td>81% có</td></tr>
+  <tr><td>C6. Thời lượng một công việc bạn mong muốn</td><td>2 đến 8 giờ</td></tr>
+  <tr><td>C7. Thu nhập mong muốn mỗi tháng từ việc ngắn hạn</td><td>1 đến 3 triệu đồng</td></tr>
+  <tr><td>C8. Tính năng nào quan trọng nhất với bạn?</td><td>Nhà tuyển dụng đã xác minh</td></tr>
+</table>
+
+<h2>Phụ lục B. Ghi chú phỏng vấn</h2>
+<table>
+  <tr><th>Cuộc phỏng vấn</th><th>Ý chính</th></tr>
+  <tr><td>1. Chủ quán cà phê, Quận 1</td><td>Cần hai nhân viên cuối tuần mỗi tháng; quý trước có hai lần không đến làm.</td></tr>
+  <tr><td>2. Đơn vị tổ chức sự kiện, Bình Thạnh</td><td>Thuê 10 sinh viên cho mỗi sự kiện; tìm qua nhóm Facebook.</td></tr>
+  <tr><td>3. Trung tâm dạy kèm, Thủ Đức</td><td>Cần trợ giảng bán thời gian; muốn xem đánh giá trước khi tuyển.</td></tr>
+  <tr><td>4. Người bán hàng trực tuyến, Tân Bình</td><td>Cần người đóng gói vào mùa khuyến mãi; lo ngại người làm không đáng tin cậy.</td></tr>
+  <tr><td>5. Chủ cửa hàng, Quận 3</td><td>Trả tiền mặt trong ngày; sẽ dùng nền tảng ghi lại tiền công.</td></tr>
+  <tr><td>6. Chủ quán cà phê, Quận 7</td><td>Mất trọn một ngày bán hàng khi sinh viên không đến làm.</td></tr>
+</table>
+<p>Sáu cuộc phỏng vấn còn lại cho câu trả lời tương tự: chủ doanh nghiệp muốn tuyển nhanh hơn, ít người không đến làm hơn và có hồ sơ ghi lại những gì đã thỏa thuận.</p>
+</div>
+
+<!-- TRANG 12: phụ lục C, D, E -->
+<div class="pb">
+<h2>Phụ lục C. Nhật ký chi phí</h2>
+<table>
+  <tr><th>Khoản chi</th><th>Số tiền</th></tr>
+  <tr><td>Máy chủ cho bản mẫu, tháng 10</td><td>0,8 triệu đồng</td></tr>
+  <tr><td>Tên miền một năm</td><td>0,3 triệu đồng</td></tr>
+  <tr><td>Công cụ xác minh và liên lạc, tháng 10</td><td>0,6 triệu đồng</td></tr>
+  <tr><td>In tờ rơi và áp phích cho các buổi giới thiệu trên lớp</td><td>1,0 triệu đồng</td></tr>
+  <tr><td>Quà nhỏ tặng người trả lời khảo sát</td><td>0,5 triệu đồng</td></tr>
+</table>
+<p class="caption">Bảng 5. Chi phí nhóm đã chi trong checkpoint.</p>
+
+<h2>Phụ lục D. Ví dụ công việc thử nghiệm</h2>
+<table>
+  <tr><th>Công việc</th><th>Kết quả</th></tr>
+  <tr><td>Nhân viên quán cà phê cuối tuần, bốn giờ</td><td>Hoàn thành, doanh nghiệp đánh giá 5 trên 5</td></tr>
+  <tr><td>Hỗ trợ sự kiện, một ngày</td><td>Hoàn thành, doanh nghiệp đánh giá 4 trên 5</td></tr>
+  <tr><td>Đóng gói cho cửa hàng trực tuyến, sáu giờ</td><td>Hoàn thành, doanh nghiệp đánh giá 5 trên 5</td></tr>
+  <tr><td>Hỗ trợ nội dung cho fanpage cửa hàng, hai tuần</td><td>Hoàn thành, doanh nghiệp đánh giá 4 trên 5</td></tr>
+</table>
+<p>Cả sinh viên và doanh nghiệp đều đánh giá từng công việc hoàn thành, và các đánh giá được lưu trong hồ sơ của mỗi bên.</p>
+
+<h2>Phụ lục E. Tài liệu minh họa</h2>
+<p>Video demo MVP: sẽ cập nhật sau</p>
+<p>Ảnh chụp màn hình luồng công việc: thêm ảnh vào đây</p>
+</div>
+
+</body>
+</html>

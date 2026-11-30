@@ -83,9 +83,24 @@ public sealed class WorkspaceFileSummaryContent
 
     /// <summary>Sentences that state a percentage or a sample size, kept to compare the files of a checkpoint.</summary>
     public IReadOnlyCollection<string> Figures { get; init; } = Array.Empty<string>();
+    /// <summary>Points for the reviewer found by rules from the file itself: empty placeholders, items not found, unfinished work, figures that disagree.</summary>
+    public IReadOnlyCollection<WorkspaceKeyPointTranslation> KeyPointTranslations { get; init; } = Array.Empty<WorkspaceKeyPointTranslation>();
+    public IReadOnlyCollection<WorkspaceReviewFinding> Weaknesses { get; init; } = Array.Empty<WorkspaceReviewFinding>();
 
     /// <summary>Sentences addressed to the AI (orders, requests for a grade) that were left out before summarising.</summary>
     public int IgnoredInstructions { get; init; }
+
+    /// <summary>
+    /// The file is longer than the part the checks read: only its first part was read, so what is written after it (an empty appendix,
+    /// a figure that disagrees with an earlier one) is not assessed. Kept in this snapshot, not in a column of its own.
+    /// </summary>
+    public bool InputCut { get; init; }
+
+    /// <summary>
+    /// The sentences counted in <see cref="IgnoredInstructions"/> (the first few), with their page, so the reviewer can read what the file said
+    /// to the AI. They are shown as plain text and were never used for the summary.
+    /// </summary>
+    public IReadOnlyCollection<WorkspaceIgnoredInstruction> IgnoredInstructionItems { get; init; } = Array.Empty<WorkspaceIgnoredInstruction>();
 
     /// <summary>The page or slide of each key sentence, in the same order as <see cref="Highlights"/>; 0 when it cannot be told.</summary>
     public IReadOnlyCollection<int> HighlightPages { get; init; } = Array.Empty<int>();
@@ -95,11 +110,40 @@ public sealed class WorkspaceFileSummaryContent
 }
 
 /// <summary>An original passage selected by the backend to support one generated claim.</summary>
+/// <summary>
+/// A point the reviewer should look at, found by rules from the file itself (never by the model). <see cref="Code"/> says what kind
+/// of point it is (Placeholder, NotFound, Pending, Conflict); the screen words it, so the text follows the interface language.
+/// </summary>
+public sealed class WorkspaceReviewFinding
+{
+    public string Code { get; init; } = string.Empty;
+    /// <summary>Titles, status texts or figure subjects the point is about; empty for a placeholder.</summary>
+    public IReadOnlyCollection<string> Items { get; init; } = Array.Empty<string>();
+    public int Count { get; init; }
+    public string? Quote { get; init; }
+    public int? Page { get; init; }
+    public string? Label { get; init; }
+    /// <summary>
+    /// The lines of the file a point rests on when it rests on several (each unfinished item, each value of a figure that disagrees); each
+    /// has its quote and page. <see cref="WorkspaceSummaryClaimEvidence.Text"/> is what the line stands for: the status, or the value.
+    /// </summary>
+    public IReadOnlyCollection<WorkspaceSummaryClaimEvidence> Evidence { get; init; } = Array.Empty<WorkspaceSummaryClaimEvidence>();
+}
+
+/// <summary>The Vietnamese of one key point the AI wrote in the language of an English document; <see cref="Text"/> is the key point as stored.</summary>
+public sealed class WorkspaceKeyPointTranslation
+{
+    public string Text { get; init; } = string.Empty;
+    public string Vietnamese { get; init; } = string.Empty;
+}
+
 public sealed class WorkspaceSummaryClaimEvidence
 {
     public string Text { get; init; } = string.Empty;
     public string Quote { get; init; } = string.Empty;
     public int? Page { get; init; }
+    /// <summary>A short heading for the quote (the title of its page or the label in front of it), shown with the page like a line of a table of contents.</summary>
+    public string? Label { get; init; }
 }
 
 /// <summary>A line of the file that reports the status of a piece of work, quoted as written.</summary>
@@ -111,6 +155,19 @@ public sealed class WorkspaceStatusItem
 
     /// <summary>The numbered request this status answers, when the file numbers both ("1.Thêm…" / "1. PENDING: …").</summary>
     public string? Request { get; init; }
+}
+
+/// <summary>A sentence of the file that is addressed to the AI (an order, a request for a grade); left out of the summary, shown to the reviewer.</summary>
+public sealed class WorkspaceIgnoredInstruction
+{
+    public string Text { get; init; } = string.Empty;
+    public int? Page { get; init; }
+
+    /// <summary>The title of the page, shown with the page number.</summary>
+    public string? Label { get; init; }
+
+    /// <summary>The sentence is written in white or very small text, so a reader of the file would not see it.</summary>
+    public bool Hidden { get; init; }
 }
 
 /// <summary>One measure (for example the conversion rate) given different values in different places of a file.</summary>
@@ -145,9 +202,23 @@ public sealed class WorkspaceFilePreview
 
     /// <summary>Sentences that state a percentage or a sample size, kept to compare the files of a checkpoint.</summary>
     public IReadOnlyCollection<string> Figures { get; init; } = Array.Empty<string>();
+    /// <summary>Points for the reviewer found by rules from the file itself: empty placeholders, items not found, unfinished work, figures that disagree.</summary>
+    public IReadOnlyCollection<WorkspaceReviewFinding> Weaknesses { get; init; } = Array.Empty<WorkspaceReviewFinding>();
 
     /// <summary>Sentences addressed to the AI (orders, requests for a grade) that were left out before summarising.</summary>
     public int IgnoredInstructions { get; init; }
+
+    /// <summary>
+    /// The file is longer than the part the checks read: only its first part was read, so what is written after it (an empty appendix,
+    /// a figure that disagrees with an earlier one) is not assessed. Kept in this snapshot, not in a column of its own.
+    /// </summary>
+    public bool InputCut { get; init; }
+
+    /// <summary>
+    /// The sentences counted in <see cref="IgnoredInstructions"/> (the first few), with their page, so the reviewer can read what the file said
+    /// to the AI. They are shown as plain text and were never used for the summary.
+    /// </summary>
+    public IReadOnlyCollection<WorkspaceIgnoredInstruction> IgnoredInstructionItems { get; init; } = Array.Empty<WorkspaceIgnoredInstruction>();
 
     /// <summary>The page or slide of each key sentence, in the same order as <see cref="Highlights"/>; 0 when it cannot be told.</summary>
     public IReadOnlyCollection<int> HighlightPages { get; init; } = Array.Empty<int>();
@@ -176,6 +247,7 @@ public sealed class WorkspaceFileRequirementFinding
 
     /// <summary>The page or slide of <see cref="Evidence"/> (PDF and slides only), when it can be told.</summary>
     public int? EvidencePage { get; init; }
+    public string? EvidenceLabel { get; init; }
 
     /// <summary>Share of the checkpoint grade (percent), for a rubric criterion.</summary>
     public decimal? Weight { get; init; }
@@ -216,6 +288,7 @@ public sealed class WorkspaceCheckpointRequirementFinding
 
     /// <summary>The page or slide of <see cref="Evidence"/> (PDF and slides only), when it can be told.</summary>
     public int? EvidencePage { get; init; }
+    public string? EvidenceLabel { get; init; }
 
     /// <summary>The file the evidence was quoted from.</summary>
     public string? Source { get; init; }

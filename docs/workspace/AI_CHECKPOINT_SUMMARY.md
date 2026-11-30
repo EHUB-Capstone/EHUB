@@ -600,3 +600,7 @@ Lưu ý khi đọc kết quả `bench.py`: script này để mô hình tự gán
   - Giới hạn đã biết: bản tóm tắt tạo trước gói này vẫn dùng được vì dữ liệu đã có; khái niệm phụ thuộc rubric của từng checkpoint nên checkpoint không nêu thì ô là `NotAsked`; file đổi tên giữa hai lần nộp được coi là file khác (giống phần so sánh số liệu).
 - Test: `tests/checkpointSummary.test.ts` thêm 10 test (độ phủ, cảnh báo, văn bản brief, bản nháp góp ý, cách thẻ nối brief, khóa tiếng Anh, từ ngữ và điều kiện hiện của progress, mock progress 403/503); backend `CheckpointCoverageProgressTests` (6) và 3 test tích hợp `Progress_*`; `CheckpointGapQuestionsTests`, `CheckpointSummaryConsistencyTests` và các test `PromptVersion` đổi sang chuỗi tiếng Anh / `v14`.
 - Mock (`VITE_ENABLE_API_MOCKS=true`) giữ nguyên nội dung bài nộp và tóm tắt tiếng Việt vì mô phỏng đúng đầu ra của mô hình.
+
+## Từ v12 đến v23
+
+Các đợt sau gói nâng cấp 5 (thẻ AI đổi sang ưu điểm / nhược điểm / gợi ý chỉnh sửa, nhược điểm do luật tính, bước dịch riêng, bản xem nhanh, danh sách câu bị bỏ qua và nhãn chữ ẩn, cảnh báo file vượt giới hạn đọc, bỏ khối "Needs attention", bộ file demo) được mô tả trong [AI_CHECKPOINT_SUMMARY_V23.md](AI_CHECKPOINT_SUMMARY_V23.md). Các mục trên của nhật ký này mô tả từng đợt tại thời điểm làm; khi mâu thuẫn, lấy tài liệu v23 làm chuẩn.

@@ -56,6 +56,7 @@ public sealed partial class SubmissionTextExtractor : ISubmissionTextExtractor
         if (document.IsEncrypted) throw new InvalidDataException();
         var text = new StringBuilder();
         var pageTexts = new List<string>();
+        var hiddenTexts = new List<string>();
         var pages = 0;
         foreach (var page in document.GetPages().Take(MaximumPdfPages))
         {
@@ -63,10 +64,25 @@ public sealed partial class SubmissionTextExtractor : ISubmissionTextExtractor
             pages++;
             var pageText = ContentOrderTextExtractor.GetText(page);
             pageTexts.Add(pageText);
+            var hidden = string.Concat(page.Letters.Where(IsHidden).Select(letter => letter.Value));
+            if (hidden.Trim().Length > 0) hiddenTexts.Add(hidden);
             text.AppendLine(pageText);
             if (text.Length >= maxCharacters) break;
         }
-        return new ExtractedText(Limit(text, maxCharacters), pages, pageTexts);
+        return new ExtractedText(Limit(text, maxCharacters), pages, pageTexts, hiddenTexts);
+    }
+
+    // White text, or text so small that nobody reads it: a student can hide a sentence for the AI this way. White letters on a dark
+    // banner are normal, which is why this only labels sentences that were already found to be addressed to the AI.
+    private const double HiddenPointSize = 2;
+    private const double NearWhite = 0.97;
+
+    private static bool IsHidden(UglyToad.PdfPig.Content.Letter letter)
+    {
+        if (letter.PointSize > 0 && letter.PointSize < HiddenPointSize) return true;
+        if (letter.Color is null) return false;
+        var (red, green, blue) = letter.Color.ToRGBValues();
+        return (double)red >= NearWhite && (double)green >= NearWhite && (double)blue >= NearWhite;
     }
 
     private static string ReadDocx(byte[] content, int maxCharacters, CancellationToken cancellationToken)

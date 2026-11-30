@@ -8,7 +8,7 @@ import { getMockState, resetMockState } from '../src/mocks/mockHelpers.ts';
 import type { CheckpointSummary, FileSummary } from '../src/types/checkpointSummary.ts';
 import {
   CHECKPOINT_SUMMARY_POLL_MS, canOpenFile, canViewCheckpointSummary, isNothingFound, isSearchable, isSummaryFeatureVisible, sortByWeight, statusItemView, fileStatusView, isFileSelectable,
-  displayNumbers, ignoredInstructionsMessage, keepSelectable, pageLabel, quoteForFeedback, summaryEtaText, nextSummaryPollDelay, selectableFileIds, summaryErrorMessage, summaryFindingView, summaryStatusBadges, summaryStatusCounts,
+  displayNumbers, ignoredInstructionsMessage, keepSelectable, shortenQuote, pageLabel, quoteForFeedback, summaryEtaText, nextSummaryPollDelay, selectableFileIds, summaryErrorMessage, summaryFindingView, summaryStatusBadges, summaryStatusCounts,
 } from '../src/utils/checkpointSummary.ts';
 
 resetMockState();
@@ -100,6 +100,26 @@ test('a file with sentences addressed to the AI says so, and only then', () => {
   // Both the quick view and the finished summary show it.
   assert.match(card, /<IgnoredInstructionsNote count=\{file\.preview\.ignoredInstructions\}/);
   assert.match(card, /<IgnoredInstructionsNote count=\{content\.ignoredInstructions\}/);
+  // The reviewer also reads the sentences themselves (with the page they are on), and they are shown as plain text, never as markup.
+  assert.match(card, /items=\{file\.preview\.ignoredInstructionItems\}/);
+  assert.match(card, /items=\{content\.ignoredInstructionItems\}/);
+  assert.doesNotMatch(card, /dangerouslySetInnerHTML/);
+  assert.match(summaryText.notices.ignoredInstructionsShow(1), /Show the sentence$/);
+  assert.match(summaryText.notices.ignoredInstructionsShow(3), /Show the sentences$/);
+  // A sentence in white or very small text is marked, and the reviewer is told how many a reader would not see.
+  assert.match(summaryText.notices.ignoredInstructionsHidden(1), /1 of the sentences below is written in white or very small text/);
+  assert.match(summaryText.notices.ignoredInstructionsHidden(2), /2 of the sentences below are written in white or very small text/);
+  assert.match(card, /item\.hidden/);
+  // A file cut at the read limit says so, in the quick view and in the finished summary, so the reviewer reads the rest.
+  assert.match(card, /<InputCutNote show=\{preview\.inputCut\}/);
+  assert.match(card, /<InputCutNote show=\{content\.inputCut\}/);
+  assert.match(summaryText.file.inputCut, /Only its first part was checked.*read the rest of the file yourself\.$/);
+  // The "Hidden text" label is on the same line as the sentence, before it (a prefix of the quote), not on a line of its own.
+  assert.match(card, /prefix=\{item\.hidden/);
+  // The page of a hidden sentence looks empty in the preview, so the reviewer is told how to see the text.
+  assert.match(summaryText.notices.hiddenHint(5), /Not visible on the page.*Ctrl\+F.*Ctrl\+A on page 5\.$/);
+  assert.doesNotMatch(summaryText.notices.hiddenHint(null), /Ctrl\+A/);
+  assert.match(card, /notices\.hiddenHint\(item\.page\)/);
 });
 
 test('a quote says where it is, can be pasted into a comment, and the time left is a rough guide', () => {
@@ -180,7 +200,8 @@ test('mock: chosen files are summarised one at a time and students are refused',
   assert.equal(ready.data.conflicts?.length, 1);
   assert.deepEqual(ready.data.conflicts?.[0].values.map((item) => item.source), ready.data.files.map((item) => item.name));
   const card = aiSummarySources();
-  assert.match(card, /<FigureConflicts conflicts=\{conflictsAcrossFiles\} acrossFiles/);
+  // The card has no "Needs attention" block: figures that differ between files or checkpoints are not drawn.
+  assert.doesNotMatch(card, /<FigureConflicts|text\.needsAttention/);
 
   assert.deepEqual(await errorCode(checkpointSummaryApi.request(TEAM_ID, 1, [])), { status: 400, code: 'WORKSPACE_VALIDATION_ERROR' });
   assert.deepEqual(await errorCode(checkpointSummaryApi.request(TEAM_ID, 1, ['not-a-file'])), { status: 404, code: 'WORKSPACE_NOT_FOUND' });
@@ -198,6 +219,46 @@ test('the quick view can be opened while the AI is still working', () => {
   assert.equal(canOpenFile(file('c', 'Pending')), false, 'nothing could be read yet');
   assert.equal(canOpenFile(file('d', 'Ready')), true);
   assert.equal(canOpenFile(file('e', 'None')), false);
+});
+
+test('a long quote of the rubric list is shortened to its start and end, a short one is kept, and the chips sit on the quote line', () => {
+  const short = 'Group Name: J4U';
+  assert.equal(shortenQuote(short), short);
+  assert.equal(shortenQuote(`  ${short}  `), short, 'spaces around are dropped');
+  const long = 'The survey, the interviews and the observation point to the same problem from three directions: students cannot tell a good job from a fake one, and businesses cannot tell a reliable student from an unreliable one.';
+  const shown = shortenQuote(long);
+  assert.ok(shown.length < long.length && shown.length <= 140, 'it is shorter and fits');
+  assert.match(shown, /^The survey, the interviews and the observation point to the same problem from three .* … .*unreliable one\.$/);
+  assert.ok(long.startsWith(shown.split(' … ')[0]) && long.endsWith(shown.split(' … ')[1]), 'it is the start and the end of the quote, cut between words');
+  assert.doesNotMatch(shown.split(' … ')[0], /\s$/);
+  // A text without spaces is still cut.
+  assert.ok(shortenQuote('x'.repeat(300)).includes(' … '));
+  const parts = readFileSync(new URL('ai-summary/SummaryParts.tsx', checkpointsFolder), 'utf8');
+  const rows = readFileSync(new URL('ai-summary/RequirementEvidence.tsx', checkpointsFolder), 'utf8');
+  // Only the rubric list shortens; the whole quote is the tooltip; the chips are drawn after the page, on the same line.
+  assert.match(parts, /title=\{shown !== text \? text : undefined\}/);
+  assert.match(rows, /shorten trailing=\{<Cues cues=\{item\.cues \?\? \[\]\} inline \/>\}/);
+  assert.match(parts, /inline-flex flex-wrap gap-1\.5/);
+  assert.doesNotMatch(readFileSync(new URL('ai-summary/ReviewSections.tsx', checkpointsFolder), 'utf8'), /shorten/);
+});
+
+test('the quick view shows the key sentences, the rule-found points and the suggestions, and says that the AI will add the rest', () => {
+  const row = readFileSync(new URL('ai-summary/FileSummaryRow.tsx', checkpointsFolder), 'utf8');
+  const quick = row.slice(row.indexOf('const quickWeaknesses'), row.indexOf('// What the AI wrote, in Vietnamese'));
+  // Key sentences stand in for the overview, with their pages; then what the rules found; then the suggestions to end with.
+  assert.ok(quick.indexOf('<QuickViewSentences') > 0 && quick.indexOf('<QuickViewSentences') < quick.indexOf('<ReviewSections'));
+  assert.ok(quick.indexOf('<ReviewSections') < quick.indexOf('<ReviewDetails') && quick.indexOf('<ReviewDetails') < quick.indexOf('<ReviewConclusion'));
+  assert.match(quick, /highlights=\{preview\.highlights\} pages=\{preview\.highlightPages\}/);
+  // No strengths are made up before the AI has written them; the caption says they will come.
+  assert.match(quick, /<ReviewSections strengths=\{\[\]\}/);
+  assert.match(quick, /caption=\{summaryText\.review\.quickCaption\}/);
+  assert.match(summaryText.review.quickCaption, /overview and the strengths will appear when the AI finishes/);
+  // The sentences are plain quotes, a few of them, and a page of 0 (unknown) is not shown as a page.
+  assert.match(row, /const QUICK_VIEW_SENTENCES = 3;/);
+  assert.match(row, /pages\?\.\[position\] \|\| null/);
+  // The finished summary does not repeat them.
+  const finished = row.slice(row.indexOf('// What the AI wrote, in Vietnamese'));
+  assert.doesNotMatch(finished, /<QuickViewSentences/);
 });
 
 test('mock: a summarised file lists figures that disagree, with a quote for each value', async (t) => {
@@ -411,7 +472,7 @@ test('mock: figures are compared with earlier checkpoints for reviewers, and not
 
 test('the figure history sits in the card only with AI summaries on, loads by itself and drops its request on unmount', () => {
   const card = aiSummarySources();
-  // The card reads it, and only while it is open and AI summaries are on, so it can tell whether "Needs attention" has anything to say.
+  // The card reads it, and only while it is open and AI summaries are on, so the overview can say that the checkpoints were compared.
   assert.match(card, /useFigureHistory\(teamId, checkpointNumber, expanded && summary\?\.enabled === true\)/);
   assert.match(card, /checkpointSummaryApi\.figureHistory\(teamId, checkpointNumber, controller\.signal\)/);
   assert.match(card, /if \(!enabled \|\| checkpointNumber <= 1\) return undefined;/);
@@ -508,23 +569,19 @@ test('mock: a reviewer rates a finished summary, changes the verdict and takes i
   assert.deepEqual(await errorCode(checkpointSummaryApi.clearFeedback(TEAM_ID, 1, fileId)), { status: 403, code: 'WORKSPACE_ACCESS_DENIED' });
 });
 
-test('feedback: the card saves before it shows the verdict, locks double clicks and cleans up', () => {
-  const card = aiSummarySources();
-  assert.match(card, /if \(ratingRef\.current\) return;/);
-  assert.match(card, /ratingControllerRef\.current\?\.abort\(\)/);
-  // The verdict is applied to the screen only after the request succeeded.
-  assert.match(card, /await checkpointSummaryApi\.setFeedback[\s\S]*?setSummary\(\(current\) => \(current \? withFeedback/);
-  assert.match(card, /aria-pressed=\{current\?\.rating === 'Helpful'\}/);
-  assert.match(card, /className=\{buttonClass\(/);
-  assert.doesNotMatch(card, /dangerouslySetInnerHTML/);
+test('the reviewer is no longer asked whether a summary was useful; the verdict calls stay in the API for the server', () => {
+  const sources = aiSummarySources();
+  assert.doesNotMatch(sources, /ThumbsUp|ThumbsDown|FeedbackBar|onRate|ratingFileId|ratingRef/);
+  assert.doesNotMatch(sources, /dangerouslySetInnerHTML/);
 });
 
-test('quotes only offer to open the file; the Feedback button belongs to the suggested questions', () => {
+test('sources only offer to open the file; the Feedback button puts the suggestions into the feedback box', () => {
   const sources = aiSummarySources();
-  // Only the review brief (a whole-checkpoint action) copies text; quotes and questions do not.
+  // Only the review brief (a whole-checkpoint action) copies text; sources and the comment do not.
   assert.doesNotMatch(sources.replace(readFileSync(new URL('ai-summary/ReviewBrief.tsx', checkpointsFolder), 'utf8'), ''), /navigator\.clipboard|icon=\{Copy\}/);
-  assert.match(sources, /content\.questions\.map\(\(question\) => \(/);
-  assert.match(sources, /onQuote\(question\)/);
+  assert.match(sources, /onQuote\(buildReviewFeedback\(suggestions\)\)/);
+  // The suggested questions are replaced by the comment.
+  assert.doesNotMatch(sources, /content\.questions/);
 });
 
 import { summariseEvidence } from '../src/utils/checkpointSummary.ts';
@@ -568,24 +625,22 @@ test('the interface text is English; only what the AI wrote and the files said m
   assert.equal(plural(2, 'file'), 'files');
 });
 
-test('the card lays out files, then what needs attention, then the requirements, and shows one list for a one-file checkpoint', () => {
+test('the card lays out files, then the overview with the requirements, and shows one list for a one-file checkpoint', () => {
   const card = readFileSync(new URL('CheckpointAiSummaryCard.tsx', checkpointsFolder), 'utf8');
   const at = (marker: string) => card.indexOf(marker);
-  assert.ok(at('text.filesLabel') > 0 && at('text.filesLabel') < at('text.needsAttention'));
-  assert.ok(at('text.needsAttention') < at('text.requirementsTitle'));
+  assert.ok(at('text.filesLabel') > 0 && at('text.filesLabel') < at('text.overviewTitle'));
+  assert.equal(at('text.needsAttention'), -1, 'the "Needs attention" block was removed');
   assert.ok(at('text.requirementsTitle') < at('<CheckpointVersionChangesBlock'));
   assert.ok(at('<CheckpointVersionChangesBlock') < at('text.linksTitle'));
   // One file: its summary and its requirement list open by themselves, and the overview leaves the (identical) combined list out.
   assert.match(card, /const singleFile = files\.length === 1;/);
   assert.match(card, /autoOpen=\{singleFile\}/);
-  assert.match(card, /requirementsOpen=\{singleFile\}/);
+  assert.doesNotMatch(card, /requirementsOpen/, 'the rubric details stay closed until a reviewer opens them');
   assert.match(card, /const overviewRequirements = singleFile \? \[\] :/);
   // Everything about the checkpoint as a whole is behind one closed "Checkpoint overview"; the card itself is about the files.
   assert.match(card, /const \[overviewOpen, setOverviewOpen\] = useState\(false\);/);
   assert.match(card, /aria-expanded=\{overviewOpen\}/);
   assert.match(card, /\{overviewOpen && \(\s*<div id=\{overviewId\}/);
-  // ...but a warning about figures that disagree is never hidden in it.
-  assert.ok(at('text.needsAttention') < at('text.overviewTitle'));
   assert.ok(at('text.overviewTitle') < at('text.requirementsTitle'));
   // Both lists are drawn by one component.
   assert.equal((card.match(/<RequirementEvidence /g) ?? []).length, 1);
@@ -795,4 +850,190 @@ test('progress: the block loads by itself from the second checkpoint, handles lo
   assert.match(card, /<CheckpointProgressBlock teamId=\{teamId\} checkpointNumber=\{checkpointNumber\} \/>/);
   assert.doesNotMatch(block, /dangerouslySetInnerHTML/);
   assert.doesNotMatch(block, /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i, 'written in English like the rest of the card');
+});
+
+
+import { reviewFindingViews } from '../src/utils/checkpointSummary.ts';
+
+test('rule-based findings are worded from their code and facts, and unknown codes are left out', () => {
+  const views = reviewFindingViews([
+    { code: 'Placeholder', items: [], count: 2, quote: 'Link: add folder', page: 14 },
+    { code: 'NotFound', items: ['Competitor analysis', 'Team roles'], count: 5 },
+    { code: 'Pending', items: ['Payment: PENDING'], count: 1 },
+    { code: 'Conflict', items: ['Conversion rate'], count: 1 },
+    { code: 'FromANewerServer' as never, items: [], count: 1 },
+  ]);
+  assert.deepEqual(views.map((view) => view.code), ['Placeholder', 'NotFound', 'Pending', 'Conflict']);
+  const [placeholder, notFound] = views;
+  assert.equal(placeholder.quote, 'Link: add folder');
+  assert.equal(placeholder.page, 14);
+  assert.match(placeholder.detail, /2/);
+  assert.match(notFound.detail, /Competitor analysis, Team roles/);
+  assert.match(notFound.detail, /3/, 'the items left out of the list are counted');
+  for (const view of views) {
+    assert.ok(view.title.length > 0 && view.suggestion.length > 0);
+    assert.doesNotMatch(`${view.title} ${view.detail} ${view.suggestion}`, /utils:summaryText|\{\{/, 'no raw translation key or placeholder is shown');
+  }
+  assert.deepEqual(reviewFindingViews(undefined), []);
+});
+
+test('a file opens with the overview, strengths and weaknesses; the rubric is closed and the suggestions come last', () => {
+  const whole = readFileSync(new URL('ai-summary/FileSummaryRow.tsx', checkpointsFolder), 'utf8');
+  // The finished summary: the quick view shown while the AI writes comes before it and has its own test.
+  const row = whole.slice(whole.indexOf('// What the AI wrote, in Vietnamese'));
+  const at = (marker: string) => row.indexOf(marker);
+  assert.ok(at('{content.overview}') > 0);
+  assert.ok(at('{content.overview}') < at('<ReviewSections strengths={strengths}'));
+  assert.ok(at('<ReviewSections strengths={strengths}') < at('<ReviewDetails requirements={content.requirements}'));
+  assert.ok(at('<ReviewDetails requirements={content.requirements}') < at('<ReviewConclusion weaknesses'));
+  assert.doesNotMatch(row, /keySentences|highlights/, 'the key sentences are gone');
+  assert.doesNotMatch(row, /<details[^>]*\bopen\b/, 'nothing is open by itself');
+  const sections = readFileSync(new URL('ai-summary/ReviewSections.tsx', checkpointsFolder), 'utf8');
+  assert.ok(sections.indexOf('text.strengths') < sections.indexOf('text.weaknesses'));
+});
+
+test('quotes are plain text and the list of requirements has no green "found" labels', () => {
+  const parts = readFileSync(new URL('ai-summary/SummaryParts.tsx', checkpointsFolder), 'utf8');
+  const requirements = readFileSync(new URL('ai-summary/RequirementEvidence.tsx', checkpointsFolder), 'utf8');
+  assert.doesNotMatch(parts, /italic/);
+  assert.doesNotMatch(parts, /success-50|success-dark/);
+  assert.match(requirements, /function FoundRow[\s\S]*?<\/li>/);
+  const foundRow = requirements.slice(requirements.indexOf('function FoundRow'), requirements.indexOf('interface RequirementEvidenceProps'));
+  assert.doesNotMatch(foundRow, /<Badge/);
+});
+
+
+import { summaryText as reviewText } from '../src/utils/summaryText.ts';
+
+test('the headings follow the screen; what is said about the file is always in Vietnamese', () => {
+  assert.equal(reviewText.review.strengths, 'Strengths');
+  assert.equal(reviewText.review.weaknesses, 'Weaknesses');
+  assert.equal(reviewText.review.suggestions, 'Suggested improvements');
+  const codes = ['Placeholder', 'NotFound', 'Pending', 'NoRevenue', 'Stale', 'PercentSum', 'Conflict', 'NameMismatch'] as const;
+  const views = reviewFindingViews([
+    ...codes.map((code) => ({ code, items: ['A. Survey results'], count: 98, quote: 'A sentence of the file.', page: 14 })),
+    { code: 'FromANewerServer' as never, items: [], count: 1 },
+    { code: 'FiguresGiven' as never, items: [], count: 1 },
+  ]);
+  assert.deepEqual(views.map((view) => view.code), [...codes], 'a code this screen does not know is left out');
+  for (const view of views) {
+    assert.doesNotMatch(`${view.title} ${view.detail} ${view.suggestion}`, /utils:summaryText|\{\{/, `${view.code} shows no raw key`);
+    assert.match(`${view.title} ${view.detail} ${view.suggestion}`, /[àáảãạăâđêôơưÀ-ỹ]/, `${view.code} is worded in Vietnamese`);
+    assert.ok(view.suggestion.length > 0, `${view.code} has a suggestion`);
+  }
+  assert.match(views[0].suggestion, /^Điền nội dung hoặc link minh chứng cho: A\. Survey results\./, 'the suggestion names what to fill in');
+  assert.deepEqual(reviewFindingViews(undefined), []);
+});
+
+test('the strengths are the AI key points, in Vietnamese when the document is English and the translation was kept', () => {
+  const row = readFileSync(new URL('ai-summary/FileSummaryRow.tsx', checkpointsFolder), 'utf8');
+  assert.match(row, /keyPointTranslations\?\.find\(\(item\) => item\.text === point\)\?\.vietnamese/);
+  assert.match(row, /text: vietnamese \?\? point/);
+  // Nothing found by rules is listed as a strength: they say what to look at, not what is good.
+  assert.doesNotMatch(row, /ruleStrengths|strengthFindingViews|content\.strengths|preview\.strengths/);
+});
+
+
+test('where the count is of items, the items left out of the list are counted', () => {
+  const [missing] = reviewFindingViews([{ code: 'NotFound', items: ['A', 'B'], count: 5 }]);
+  assert.match(missing.detail, /A, B \(và 3 mục khác\)/);
+});
+
+
+import { buildReviewFeedback } from '../src/utils/checkpointSummary.ts';
+
+test('a quote is closed until it is asked for, and shows the sentence with its page as before', () => {
+  const sections = readFileSync(new URL('ai-summary/ReviewSections.tsx', checkpointsFolder), 'utf8');
+  // The sentence a point rests on is behind a click, in a closed <details>, and is drawn by the same component as every other quote.
+  assert.match(sections, /<details className="mt-1[^"]*">\s*<summary[^>]*>\{summaryText\.file\.showEvidence\}<\/summary>\s*<div[^>]*>\s*\{quotes\.map\([^\n]*<Quoted /);
+  const row = readFileSync(new URL('ai-summary/FileSummaryRow.tsx', checkpointsFolder), 'utf8');
+  assert.match(row, /<details[^>]*>\s*<summary[^>]*>\{text\.overviewSources\}<\/summary>[\s\S]*?<Quoted /);
+  assert.doesNotMatch(row + sections, /SourceLine|border-dotted/, 'no table-of-contents line any more');
+  const parts = readFileSync(new URL('ai-summary/SummaryParts.tsx', checkpointsFolder), 'utf8');
+  assert.doesNotMatch(parts, /italic/);
+});
+
+test('the end of a summary is the suggested improvements only: no comment that says the lists again', () => {
+  const row = readFileSync(new URL('ai-summary/FileSummaryRow.tsx', checkpointsFolder), 'utf8');
+  const sections = readFileSync(new URL('ai-summary/ReviewSections.tsx', checkpointsFolder), 'utf8');
+  // Strengths and weaknesses are in the middle; the suggestions belong to the conclusion at the end.
+  assert.doesNotMatch(sections, /suggestions/);
+  assert.match(row, /function ReviewConclusion/);
+  const conclusion = row.slice(row.indexOf('function ReviewConclusion'), row.indexOf('/** The summary of one file'));
+  assert.match(conclusion, /text\.suggestions/);
+  assert.doesNotMatch(conclusion, /text\.strengths|text\.weaknesses|text\.comment/);
+  assert.doesNotMatch(row, /buildReviewComment|StatusLines|FigureConflicts/, 'no comment, and the rubric table has no status lines or figures');
+});
+
+test('the rubric details are only the criteria and requirements with where each is found', () => {
+  const row = readFileSync(new URL('ai-summary/FileSummaryRow.tsx', checkpointsFolder), 'utf8');
+  const details = row.slice(row.indexOf('function ReviewDetails'), row.indexOf('const ruleStrengths'));
+  assert.match(details, /<RequirementEvidence /);
+  assert.doesNotMatch(details, /statusItems|conflicts/);
+});
+
+test('the feedback draft is the numbered suggestions under their heading, and nothing without suggestions', () => {
+  const draft = buildReviewFeedback(['D', 'E']);
+  assert.equal(draft, 'Gợi ý chỉnh sửa:' + String.fromCharCode(10) + '1. D' + String.fromCharCode(10) + '2. E');
+  assert.equal(buildReviewFeedback([]), '');
+});
+
+test('a figure that disagrees is named in Vietnamese, and an item of the file loses its full stop in a list', () => {
+  const [missing, conflict] = reviewFindingViews([
+    { code: 'NotFound', items: ['Competitor analysis.', 'Team roles.'], count: 2 },
+    { code: 'Conflict', items: ['Conversion rate', 'Budget share: Marketing', 'Something else'], count: 3 },
+  ]);
+  assert.match(missing.detail, /Competitor analysis, Team roles\./);
+  assert.match(conflict.detail, /Tỷ lệ chuyển đổi, Tỷ trọng ngân sách: Marketing, Something else/);
+});
+
+
+test('what is not started, a figure that disagrees and a team name written two ways come with the lines of the file, each with its page', () => {
+  const [pending, conflict, name] = reviewFindingViews([
+    {
+      code: 'Pending', items: ['Student ID check is not built yet.'], count: 1,
+      evidence: [{ text: 'Pending', quote: 'PENDING: Student ID check is not built yet.', page: 14 }],
+    },
+    {
+      code: 'Conflict', items: ['Conversion rate'], count: 1,
+      evidence: [
+        { text: '15%', quote: 'Our plan assumes a 15% conversion rate.', page: 14 },
+        { text: '30%', quote: 'The target is a 30% conversion rate by month 6.', page: 14 },
+      ],
+    },
+    {
+      code: 'NameMismatch', items: ['J4U', 'J4U_EXE101'], count: 2,
+      evidence: [{ text: 'J4U', quote: 'Group Name: J4U', page: 2 }, { text: 'J4U_EXE101', quote: 'Group Name: J4U_EXE101', page: 5 }],
+    },
+  ]);
+  assert.deepEqual(pending.evidence.map((item) => [item.quote, item.page]), [['PENDING: Student ID check is not built yet.', 14]]);
+  // Only what is not started counts, and the items are in the quotes, not in a sentence that mixes English into Vietnamese.
+  assert.match(pending.detail, /1 việc ở trạng thái PENDING \(chưa làm\)\./);
+  assert.doesNotMatch(pending.detail, /Student ID/);
+  assert.match(pending.title, /chưa làm/);
+  // A figure that disagrees may be two different points in time: it is a question, not a verdict.
+  assert.match(conflict.title, /cần làm rõ/);
+  assert.match(conflict.detail, /Tỷ lệ chuyển đổi được ghi bằng các giá trị khác nhau: 15% \/ 30%\./);
+  assert.match(conflict.detail, /hai mốc khác nhau/);
+  assert.match(conflict.suggestion, /Làm rõ Tỷ lệ chuyển đổi \(15% \/ 30%\)/);
+  assert.deepEqual(conflict.evidence.map((item) => item.page), [14, 14]);
+  assert.match(name.detail, /J4U, J4U_EXE101/);
+  assert.deepEqual(name.evidence.map((item) => item.page), [2, 5], 'both ways of writing the name, each on its page');
+  // Everything is drawn with its quotes behind one "Show evidence".
+  const sections = readFileSync(new URL('ai-summary/ReviewSections.tsx', checkpointsFolder), 'utf8');
+  assert.match(sections, /item\.evidence\.length > 0 \? item\.evidence/);
+  assert.match(sections, /<QuoteToggle quotes=\{quotesOf\(item\)\}/);
+});
+
+test('the rules find revenue, stopped data and shares that do not add up, each with the sentence and its page', () => {
+  const [revenue, stale, share] = reviewFindingViews([
+    { code: 'NoRevenue', items: [], count: 1, evidence: [{ text: 'NoRevenue', quote: 'Costs: revenue so far is 0 VND.', page: 15 }] },
+    { code: 'Stale', items: [], count: 1, evidence: [{ text: 'Stale', quote: 'The data collector has been off since 14 October.', page: 15 }] },
+    { code: 'PercentSum', items: ['67% + 22% + 9%'], count: 98, evidence: [{ text: 'PercentSum', quote: 'Direct 67%, community posts 22%, Google 9%.', page: 14 }] },
+  ]);
+  assert.match(revenue.title, /Chưa có doanh thu hoặc khách trả tiền/);
+  assert.match(stale.title, /ngừng/);
+  assert.match(share.detail, /67% \+ 22% \+ 9% cộng lại ra 98% thay vì 100%/);
+  assert.match(share.suggestion, /đang là 98%/);
+  assert.deepEqual([revenue, stale, share].map((view) => view.evidence[0].page), [15, 15, 14]);
 });

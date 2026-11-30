@@ -215,6 +215,111 @@ public sealed partial class TeamWorkflowIntegrationTests
     }
 
     [Fact]
+    public async Task SummaryJob_TranslatesEachSentenceOnItsOwn_WhenTheCallForTheWholeListGivesNothingUsable()
+    {
+        const string first = "J4U is a trusted two-sided platform where students find safe short-term jobs.";
+        const string second = "The team surveyed 120 students and interviewed 12 business owners.";
+        using var fixture = await CreateUploadFixtureAsync();
+        await ClearSummaryQueueAsync(fixture);
+        var deck = await fixture.UploadStoredFileAsync("deck.docx", BuildDocx(first, second));
+        var teamId = fixture.Seed.TeamId!.Value;
+        (await CreateSummaryHandler(fixture).RequestAsync(teamId, 1, Files(deck.Id), fixture.Seed.LecturerId, SystemRoles.Lecturer)).IsSuccess.Should().BeTrue();
+        var translationCalls = 0;
+        // The call for both sentences loses count of the list; asked one at a time, the model translates each.
+        var summarizer = new ScriptedSummarizer(schema =>
+        {
+            if (!schema.Contains("\"translations\"")) return Result.Success(JsonSerializer.Serialize(new { overview = first + " " + second, keyPoints = Array.Empty<string>(), questions = Array.Empty<string>() }));
+            translationCalls++;
+            return Result.Success(JsonSerializer.Serialize(new
+            {
+                translations = translationCalls switch
+                {
+                    1 => Array.Empty<string>(),
+                    2 => new[] { "J4U là nền tảng hai phía đáng tin cậy, nơi sinh viên tìm việc ngắn hạn an toàn." },
+                    _ => new[] { "Nhóm đã khảo sát 120 sinh viên và phỏng vấn 12 chủ doanh nghiệp." }
+                }
+            }));
+        });
+
+        (await DrainSummariesAsync(CreateSummaryGenerator(fixture, summarizer), fixture.Clock.UtcNow)).Should().Be(1);
+
+        summarizer.Prompts.Should().HaveCount(4, "the answer, the list, then each sentence alone");
+        var read = await CreateSummaryHandler(fixture).GetAsync(teamId, 1, fixture.Seed.LecturerId, SystemRoles.Lecturer);
+        FileOf(read.Value, deck.Id).Content!.Overview.Should().Be(
+            "J4U là nền tảng hai phía đáng tin cậy, nơi sinh viên tìm việc ngắn hạn an toàn. Nhóm đã khảo sát 120 sinh viên và phỏng vấn 12 chủ doanh nghiệp.");
+    }
+
+    [Fact]
+    public async Task SummaryJob_UsesATranslationThatLeavesOutAFigure_WithoutAskingAgain()
+    {
+        const string first = "J4U is a trusted two-sided platform where students find safe short-term jobs.";
+        const string second = "The team surveyed 120 students and interviewed 12 business owners.";
+        using var fixture = await CreateUploadFixtureAsync();
+        await ClearSummaryQueueAsync(fixture);
+        var deck = await fixture.UploadStoredFileAsync("deck.docx", BuildDocx(first, second));
+        var teamId = fixture.Seed.TeamId!.Value;
+        (await CreateSummaryHandler(fixture).RequestAsync(teamId, 1, Files(deck.Id), fixture.Seed.LecturerId, SystemRoles.Lecturer)).IsSuccess.Should().BeTrue();
+        var summarizer = new ScriptedSummarizer(schema => schema.Contains("\"translations\"")
+            ? Result.Success(JsonSerializer.Serialize(new { translations = new[]
+            {
+                "J4U là nền tảng hai phía đáng tin cậy, nơi sinh viên tìm việc ngắn hạn an toàn.",
+                "Nhóm đã khảo sát 120 sinh viên và phỏng vấn các chủ doanh nghiệp nhỏ."
+            } }))
+            : Result.Success(JsonSerializer.Serialize(new { overview = first + " " + second, keyPoints = Array.Empty<string>(), questions = Array.Empty<string>() })));
+
+        (await DrainSummariesAsync(CreateSummaryGenerator(fixture, summarizer), fixture.Clock.UtcNow)).Should().Be(1);
+
+        summarizer.Prompts.Should().HaveCount(2, "the second sentence leaves out 12 but invents no figure, so it is used");
+        var read = await CreateSummaryHandler(fixture).GetAsync(teamId, 1, fixture.Seed.LecturerId, SystemRoles.Lecturer);
+        FileOf(read.Value, deck.Id).Content!.Overview.Should().EndWith("phỏng vấn các chủ doanh nghiệp nhỏ.");
+    }
+
+    [Fact]
+    public async Task SummaryJob_TranslatesAnEnglishOverviewWithASecondCall_WhenTheTranslationThatCameWithTheAnswerIsMissing()
+    {
+        const string sentence = "J4U is a trusted two-sided platform where students find safe short-term jobs.";
+        using var fixture = await CreateUploadFixtureAsync();
+        await ClearSummaryQueueAsync(fixture);
+        var deck = await fixture.UploadStoredFileAsync("deck.docx", BuildDocx(sentence, "Pilot survey (n = 120 students): 72% look for part-time work."));
+        var teamId = fixture.Seed.TeamId!.Value;
+        (await CreateSummaryHandler(fixture).RequestAsync(teamId, 1, Files(deck.Id), fixture.Seed.LecturerId, SystemRoles.Lecturer)).IsSuccess.Should().BeTrue();
+        // The first answer is English and has no overviewVi; the second call is the one that translates.
+        var summarizer = new ScriptedSummarizer(schema => schema.Contains("\"translations\"")
+            ? Result.Success(JsonSerializer.Serialize(new { translations = new[] { "J4U là nền tảng hai phía đáng tin cậy, nơi sinh viên tìm việc ngắn hạn an toàn." } }))
+            : Result.Success(JsonSerializer.Serialize(new { overview = sentence, keyPoints = Array.Empty<string>(), questions = Array.Empty<string>() })));
+
+        (await DrainSummariesAsync(CreateSummaryGenerator(fixture, summarizer), fixture.Clock.UtcNow)).Should().Be(1);
+
+        summarizer.Prompts.Should().HaveCount(2);
+        summarizer.Prompts[1].Should().StartWith("Dịch các câu sau sang tiếng Việt").And.Contain(sentence);
+        var read = await CreateSummaryHandler(fixture).GetAsync(teamId, 1, fixture.Seed.LecturerId, SystemRoles.Lecturer);
+        var content = FileOf(read.Value, deck.Id).Content!;
+        content.Overview.Should().StartWith("J4U là nền tảng hai phía");
+        content.OverviewEvidence.Should().NotBeEmpty("the English sentence is still cited from the document");
+    }
+
+    [Fact]
+    public async Task SummaryJob_KeepsTheEnglishOverviewWhenTheTranslationCallChangesAFigure_AndStillFinishesTheSummary()
+    {
+        const string sentence = "The pilot survey of 120 students found that 72% look for part-time work.";
+        using var fixture = await CreateUploadFixtureAsync();
+        await ClearSummaryQueueAsync(fixture);
+        var deck = await fixture.UploadStoredFileAsync("deck.docx", BuildDocx(sentence));
+        var teamId = fixture.Seed.TeamId!.Value;
+        (await CreateSummaryHandler(fixture).RequestAsync(teamId, 1, Files(deck.Id), fixture.Seed.LecturerId, SystemRoles.Lecturer)).IsSuccess.Should().BeTrue();
+        var summarizer = new ScriptedSummarizer(schema => schema.Contains("\"translations\"")
+            ? Result.Success(JsonSerializer.Serialize(new { translations = new[] { "Khảo sát thử nghiệm với 150 sinh viên cho thấy 72% tìm việc làm bán thời gian." } }))
+            : Result.Success(JsonSerializer.Serialize(new { overview = sentence, keyPoints = Array.Empty<string>(), questions = Array.Empty<string>() })));
+
+        (await DrainSummariesAsync(CreateSummaryGenerator(fixture, summarizer), fixture.Clock.UtcNow)).Should().Be(1);
+
+        var stored = await LoadFileSummaryAsync(fixture, deck.Id);
+        stored.Status.Should().Be(CheckpointSummaryStatus.Ready, "a translation that cannot be used never fails the summary");
+        var read = await CreateSummaryHandler(fixture).GetAsync(teamId, 1, fixture.Seed.LecturerId, SystemRoles.Lecturer);
+        FileOf(read.Value, deck.Id).Content!.Overview.Should().Be(sentence, "150 is not 120: the changed figure keeps the English");
+    }
+
+    [Fact]
     public async Task SummaryJob_SummarisesEachFileOnceNewestFirstAndCombinesRequirements()
     {
         using var fixture = await CreateUploadFixtureAsync();
@@ -237,7 +342,7 @@ public sealed partial class TeamWorkflowIntegrationTests
         var stored = await LoadFileSummaryAsync(fixture, plan.Id);
         stored.Status.Should().Be(CheckpointSummaryStatus.Ready);
         stored.Model.Should().Be("scripted-model");
-        stored.PromptVersion.Should().Be("v20");
+        stored.PromptVersion.Should().Be("v23");
         stored.PreviewJson.Should().NotBeNull();
 
         var read = await CreateSummaryHandler(fixture).GetAsync(teamId, 1, fixture.Seed.MentorUserId, SystemRoles.Mentor);

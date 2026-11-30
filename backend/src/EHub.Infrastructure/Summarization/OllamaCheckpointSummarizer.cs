@@ -43,8 +43,9 @@ public sealed class OllamaCheckpointSummarizer(
                 ["temperature"] = 0,
                 ["seed"] = 42,
                 ["num_ctx"] = _contextLength,
-                // The short v4 answer needs about 200-300 tokens; the cap stops a runaway answer at about 1 minute on CPU.
-                ["num_predict"] = 600
+                // The short v4 answer needs about 200-300 tokens; the Vietnamese translations of the overview and key points of an English
+                // document roughly double that. The cap stops a runaway answer at about 1.5 minutes on CPU.
+                ["num_predict"] = 1000
             }
         };
 

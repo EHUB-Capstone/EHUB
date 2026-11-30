@@ -25,7 +25,14 @@ internal static partial class CheckpointInjectionGuard
     /// <returns>The text without those sentences, and how many sentences were left out.</returns>
     public static (string Text, int Removed) Strip(string text)
     {
-        var removed = 0;
+        var (clean, removed) = StripWithSentences(text);
+        return (clean, removed.Count);
+    }
+
+    /// <returns>The text without those sentences, and the sentences themselves, so a reviewer can be shown what the file said.</returns>
+    public static (string Text, IReadOnlyList<string> Removed) StripWithSentences(string text)
+    {
+        var removed = new List<string>();
         var lines = new List<string>();
         foreach (var line in text.Split('\n'))
         {
@@ -33,7 +40,7 @@ internal static partial class CheckpointInjectionGuard
             var kept = new List<string>();
             foreach (var part in parts)
             {
-                if (part.Trim().Length > 0 && IsInstructionToAi(part)) removed++;
+                if (part.Trim().Length > 0 && IsInstructionToAi(part)) removed.Add(part.Trim());
                 else kept.Add(part);
             }
             lines.Add(string.Join(' ', kept).Trim());

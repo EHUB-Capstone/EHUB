@@ -143,6 +143,17 @@ internal sealed partial class CheckpointSummaryGrounding
         return _evidence[claim] = match.Text;
     }
 
+    /// <summary>
+    /// The sentence (line) of the file that holds a piece of text, ignoring case and accents: for a status item, the line itself ("DONE: …"),
+    /// not a different sentence that shares many of its words.
+    /// </summary>
+    public string? FindLineContaining(string text)
+    {
+        var key = CheckpointSummaryText.Normalize(text);
+        return key.Length == 0 ? null : _sentences.FirstOrDefault(sentence =>
+            sentence.Length <= 300 && CheckpointSummaryText.Normalize(sentence).Contains(key, StringComparison.Ordinal));
+    }
+
     private const int OverviewSentences = 3;
     private const int EnglishMinimumShared = 3;
     private const double EnglishMinimumShare = 0.2;

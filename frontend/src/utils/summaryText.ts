@@ -7,6 +7,13 @@ import { formatNumber as fmtNumber } from '../i18n/format.ts';
 /** "1 file" / "2 files": the noun agrees with the count. */
 export const plural = (count: number, one: string, many = `${one}s`) => (count === 1 ? one : many);
 
+/** The AI's judgement of a submission is read by Vietnamese lecturers, so those texts are asked for in Vietnamese. */
+const VIETNAMESE = { lng: 'vi' } as const;
+
+const SUBJECT_KEYS: Record<string, string> = {
+  'Conversion rate': 'conversionRate', 'Gross margin': 'grossMargin', 'Churn rate': 'churnRate', 'Equity offered': 'equityOffered',
+};
+
 export const summaryText = {
   common: {
     get retry() { return i18n.t('utils:summaryText.retry'); },
@@ -64,6 +71,7 @@ export const summaryText = {
     summarisedAt: (time: string) => `Summarised at ${time}.`,
     evidenceByRequirement: (found: number, total: number) => `Evidence by requirement (${found} of ${total} found)`,
     get littleText() { return i18n.t('utils:summaryText.thisFileIsMostlyImagesOr'); },
+    inputCut: 'This file is longer than the part the checks can read. Only its first part was checked, so items near the end (an empty appendix, a figure that disagrees with an earlier one) are not assessed. Please read the rest of the file yourself.',
   },
 
   requirements: {
@@ -117,9 +125,40 @@ export const summaryText = {
     reported: { get Done() { return i18n.t('utils:summaryText.done'); }, get InProgress() { return i18n.t('utils:summaryText.inProgress'); }, get Pending() { return i18n.t('utils:summaryText.pending'); } },
   },
 
+  // The reviewer-facing sections: strengths, weaknesses and suggested improvements. The headings follow the language of the screen. What
+  // the AI and the rules say about a submission is written for Vietnamese lecturers whatever the language of the screen (like the
+  // overview), so those sentences, and the comment that can be put into the feedback box, are always asked for in Vietnamese.
+  review: {
+    get strengths() { return i18n.t('utils:summaryText.review.strengths'); },
+    get weaknesses() { return i18n.t('utils:summaryText.review.weaknesses'); },
+    get suggestions() { return i18n.t('utils:summaryText.review.suggestions'); },
+    get caption() { return i18n.t('utils:summaryText.review.caption'); },
+    get quickCaption() { return i18n.t('utils:summaryText.review.quickCaption'); },
+    get details() { return i18n.t('utils:summaryText.review.details'); },
+    get noWeaknesses() { return i18n.t('utils:summaryText.review.noWeaknesses'); },
+    commentLabel: (part: 'suggestions') => i18n.t(`utils:summaryText.review.commentLabels.${part}`, VIETNAMESE),
+    /** The name the server gives a figure that disagrees ("Conversion rate", "Budget share: Marketing"), in Vietnamese. */
+    subject: (name: string) => {
+      const budget = 'Budget share: ';
+      if (name.startsWith(budget)) return `${i18n.t('utils:summaryText.review.subjects.budgetShare', VIETNAMESE)}: ${name.slice(budget.length)}`;
+      const key = SUBJECT_KEYS[name];
+      return key ? i18n.t(`utils:summaryText.review.subjects.${key}`, VIETNAMESE) : name;
+    },
+    more: (count: number) => i18n.t('utils:summaryText.review.more', { count, ...VIETNAMESE }),
+    finding: (code: string, part: 'title' | 'detail' | 'suggestion', values: Record<string, string | number> = {}) =>
+      i18n.t(`utils:summaryText.review.${code}.${part}`, { ...values, ...VIETNAMESE }),
+  },
+
   notices: {
     ignoredInstructions: (count: number) =>
       `This file contains ${count} ${plural(count, 'sentence')} addressed to the AI, such as commands or requests for a grade. ${plural(count, 'It was', 'They were')} ignored: the summary neither uses nor quotes ${plural(count, 'it', 'them')}. Please read the file.`,
+    ignoredInstructionsShow: (count: number) => `Show ${plural(count, 'the sentence', 'the sentences')}`,
+    ignoredInstructionsListNote: 'Written in the file for the AI. Shown only here for you to read; not used in the summary.',
+    ignoredInstructionsHidden: (count: number) =>
+      `${count} of the sentences below ${plural(count, 'is', 'are')} written in white or very small text that a reader of the file would not see.`,
+    hiddenChip: 'Hidden text',
+    hiddenHint: (page?: number | null) =>
+      `Not visible on the page. To check it, download the file and open it in a PDF reader, then press Ctrl+F and search for the first words of the sentence${page ? `, or press Ctrl+A on page ${page}` : ''}.`,
   },
 
   figures: {

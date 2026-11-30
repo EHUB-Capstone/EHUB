@@ -14,6 +14,7 @@ export interface EvidenceItem {
   finding: RequirementFinding;
   evidence: string | null;
   evidencePage?: number | null;
+  evidenceLabel?: string | null;
   weight?: number | null;
   cues?: CriterionCue[];
   /** Combined findings only: the file the quote comes from. */
@@ -67,12 +68,15 @@ function FoundRow({ item, number, fileId, fileName }: { item: EvidenceItem; numb
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-body-sm font-semibold text-slate-900">{number}. {item.title}</span>
         {item.weight != null && <span className="text-caption text-slate-500">{item.weight}%</span>}
-        <Badge variant={finding.tone}>{finding.label}</Badge>
       </div>
       {item.evidence
-        ? <Quoted text={item.evidence} source={item.source} fileId={item.sourceFileId ?? fileId} fileName={fileName} page={item.evidencePage} />
-        : <p className="text-caption text-slate-500">{finding.hint}</p>}
-      <Cues cues={item.cues ?? []} />
+        // One line: the quote (a long one shortened), its page and the points of the criterion the file mentions.
+        ? <Quoted text={item.evidence} source={item.source} fileId={item.sourceFileId ?? fileId} fileName={fileName} page={item.evidencePage}
+            shorten trailing={<Cues cues={item.cues ?? []} inline />} />
+        : <>
+            <p className="text-caption text-slate-500">{finding.hint}</p>
+            <Cues cues={item.cues ?? []} />
+          </>}
     </li>
   );
 }
