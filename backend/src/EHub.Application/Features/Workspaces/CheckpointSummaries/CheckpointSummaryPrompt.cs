@@ -41,7 +41,16 @@ internal static class CheckpointSummaryPrompt
     // v16: the language instruction for an English document is itself written in English, which a small model follows better.
     // v15 (cont.): the language of overview and key points is stated next to the document, not only in the system message: a small model
     // kept writing Vietnamese about an English deck, which cannot be checked word by word.
-    public const string Version = "v20";
+    // v23: key points are things the team has achieved, not general statistics (visits, shares of channels); a figure about the users'
+    // problem is not played down ("only 41%") and two figures are not turned into a contrast the document does not make; "direct" in
+    // website traffic is typed-in visits, not direct marketing. The strengths found by rules are gone; the rules now also find a missing
+    // revenue, a stopped system, shares that do not add up, and name or figures stated two ways, so summaries made with v22 are redone.
+    // v22: for an English document the model also returns keyPointsVi (one Vietnamese item per key point), so that the strengths can be read in
+    // Vietnamese; strengths found by rules (criteria whose content is all there, figures, finished work) are stored with the summary too.
+    // v21: key points are strengths: what the team did or shows with a figure, stated as the document states it. The rule-based findings
+    // (empty placeholders, items not found, unfinished work, figures that disagree) are new and are stored with the summary, so summaries
+    // made with v20 are redone when a reviewer asks again.
+    public const string Version = "v23";
 
     public const string System =
         "Bạn là trợ lý giúp giảng viên và mentor đọc tài liệu checkpoint của nhóm sinh viên khởi nghiệp. " +
@@ -57,18 +66,23 @@ internal static class CheckpointSummaryPrompt
         "overview đúng 3 câu ngắn: tài liệu là gì, nội dung chính, và điểm đáng chú ý nhất (một số liệu, kế hoạch hoặc kết quả). " +
         "Giữ số liệu đúng như tài liệu ghi và đúng ngữ cảnh của nó; không ghép số của các phần khác nhau vào một ý; " +
         "quy mô thị trường (TAM, SAM, số người dùng tiềm năng) không phải là mục tiêu của nhóm. " +
+        "Không coi một số thống kê chung (lượt truy cập, tỷ lệ các kênh) là điểm mạnh; chỉ nêu điều nhóm đã làm ra hoặc đạt được. " +
+        "Không hạ thấp số liệu về vấn đề của người dùng bằng từ như \"chỉ có\", và không biến hai số liệu thành một phép so sánh nếu tài liệu không so sánh chúng. " +
+        "\"Direct\" trong lưu lượng truy cập là truy cập trực tiếp (gõ địa chỉ), không phải tiếp thị trực tiếp. " +
         "Mục lục (CONTENTS) và tiêu đề chương chỉ là đề mục, không phải nội dung hay các giai đoạn của dự án. " +
         "Chỉ viết điều có ghi trong tài liệu; nếu tài liệu không nói rõ thì không viết, không đoán.";
 
     // Only when the file visibly covers the checklist: a small model told to cover "problem, solution, market" in a
     // software review invented a business model to fill the slot.
     private const string ChecklistRules =
-        " keyPoints tối đa 4 ý, mỗi ý dưới 20 từ, mỗi ý về một mục khác nhau trong danh sách cần xem mà tài liệu có nói " +
+        " keyPoints tối đa 4 ý là điểm mạnh cụ thể của bài, mỗi ý dưới 20 từ: điều nhóm đã làm được hoặc đã chứng minh bằng số liệu, " +
+        "nêu đúng như tài liệu ghi, không khen chung chung; mỗi ý về một mục khác nhau trong danh sách cần xem mà tài liệu có nói " +
         "(ví dụ vấn đề, giải pháp, thị trường, mô hình kinh doanh); không dồn nhiều ý vào cùng một bảng số liệu. " +
         "questions tối đa 2 câu hỏi ngắn về phần còn thiếu hoặc chưa rõ so với danh sách cần xem.";
 
     private const string OwnContentRules =
         " Tài liệu này không trình bày theo các tiêu chí chấm của checkpoint: tóm tắt nội dung chính của chính tài liệu, " +
+        "keyPoints là điểm mạnh cụ thể của bài (điều nhóm đã làm được hoặc đã chứng minh bằng số liệu, không khen chung chung), " +
         "không gắn nhãn như vấn đề, giải pháp, thị trường hay mô hình kinh doanh, và không viết nhãn ở đầu mỗi ý " +
         "(như \"Kết quả:\" hay \"Trạng thái:\"). keyPoints tối đa 4 ý, mỗi ý dưới 20 từ, " +
         "mỗi ý về một phần khác nhau. Ưu tiên góp ý và trạng thái xử lý, kết quả, số liệu, quyết định của nhóm. " +
@@ -80,7 +94,9 @@ internal static class CheckpointSummaryPrompt
         " IMPORTANT: this document is written in English. Write the \"overview\" and every item of \"keyPoints\" in English, " +
         "reusing the document's own phrases. Write the \"questions\" in Vietnamese. " +
         "Also return \"overviewVi\": a list with the Vietnamese translation of each sentence of the overview, one item per sentence and in the same order, " +
-        "keeping every name, figure and technical term exactly as in the English sentence.";
+        "keeping every name, figure and technical term exactly as in the English sentence. " +
+        "Also return \"keyPointsVi\": the Vietnamese translation of each item of \"keyPoints\", one item per key point and in the same order, " +
+        "with every figure exactly as in the English item.";
 
     private const double VietnameseLetterShare = 0.01;
 
@@ -113,10 +129,29 @@ internal static class CheckpointSummaryPrompt
             overview = new { type = "string" },
             overviewVi = new { type = "array", items = new { type = "string" } },
             keyPoints = new { type = "array", items = new { type = "string" } },
+            keyPointsVi = new { type = "array", items = new { type = "string" } },
             questions = new { type = "array", items = new { type = "string" } }
         },
-        required = new[] { "overview", "overviewVi", "keyPoints", "questions" }
+        required = new[] { "overview", "overviewVi", "keyPoints", "keyPointsVi", "questions" }
     });
+
+    // The Vietnamese of sentences the summary already wrote in English, asked for on its own when the translation that came with the summary
+    // could not be used (a missing or shorter list, a changed figure). Short sentences, so the call is quick even on a CPU.
+    public const string TranslationSystem =
+        "Bạn là người dịch. Dịch từng câu tiếng Anh dưới đây sang tiếng Việt tự nhiên, rõ nghĩa. " +
+        "Giữ nguyên tên riêng, tên sản phẩm, thuật ngữ kỹ thuật và mọi con số, phần trăm, ngày tháng đúng như bản gốc; " +
+        "không thêm ý, không bớt ý, không giải thích.";
+
+    public static readonly string TranslationSchema = JsonSerializer.Serialize(new
+    {
+        type = "object",
+        properties = new { translations = new { type = "array", items = new { type = "string" } } },
+        required = new[] { "translations" }
+    });
+
+    public static string TranslationUser(IReadOnlyList<string> texts) =>
+        "Dịch các câu sau sang tiếng Việt. Trả về JSON {\"translations\": [...]} có đúng " + texts.Count + " phần tử, cùng thứ tự.\n" +
+        string.Join('\n', texts.Select((text, position) => $"{position + 1}. {text}"));
 
     public static readonly string Schema = JsonSerializer.Serialize(new
     {

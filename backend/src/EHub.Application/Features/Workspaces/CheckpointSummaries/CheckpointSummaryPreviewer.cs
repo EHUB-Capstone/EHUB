@@ -47,7 +47,7 @@ public sealed class CheckpointSummaryPreviewer(
             if (read.IsSuccess)
             {
                 var checklist = await CheckpointSummarySource.ChecklistAsync(context, checkpoint, cancellationToken);
-                previewJson = CheckpointSummarySnapshot.Serialize(CheckpointSummaryEvidence.Preview(read.Value.Text, checklist, topics, read.Value.LittleText, read.Value.IgnoredInstructions, read.Value.Pages), checklist);
+                previewJson = CheckpointSummarySnapshot.Serialize(CheckpointSummaryEvidence.Preview(read.Value.Text, checklist, topics, read.Value.LittleText, read.Value.IgnoredInstructions, read.Value.Pages, read.Value.IgnoredSentences, read.Value.Truncated), checklist);
             }
             else if (read.Error.Code == ErrorCodes.WorkspaceSummaryStorageUnavailable)
             {

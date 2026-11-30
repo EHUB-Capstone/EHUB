@@ -50,31 +50,55 @@ internal static class CheckpointSummaryEvidence
         "with", "by", "on", "its", "their"
     };
 
+    // How many of the sentences addressed to the AI are shown to the reviewer; the count says how many there were in all.
+    private const int MaximumIgnoredSentences = 6;
+
     public static WorkspaceFilePreview Preview(
         string fileText, IReadOnlyList<ChecklistItem> checklist, CheckpointSummaryTopics topics, bool littleText = false,
-        int ignoredInstructions = 0, CheckpointPageLocator? pages = null)
+        int ignoredInstructions = 0, CheckpointPageLocator? pages = null, IReadOnlyList<IgnoredSentence>? ignoredSentences = null, bool inputCut = false)
     {
         var highlights = CheckpointSummaryText.Highlights(fileText, ChecklistTerms(checklist), HighlightsPerFile)
             .Select(text => CheckpointSummaryText.Clip(text, CheckpointSummaryLimits.MaxEvidenceCharacters))
             .ToArray();
         var requirements = Find(fileText, checklist, topics);
+        var conflicts = CheckpointFigureConflicts.Find(fileText);
+        var statusItems = CheckpointStatusLines.Find(fileText);
+        var located = pages is null
+            ? requirements.Select(finding => WithPage(finding, null, null)).ToArray()
+            : requirements.Select(finding =>
+            {
+                var page = pages.Locate(finding.Evidence);
+                return WithPage(finding, page, finding.Evidence is null ? null : CheckpointPageLocator.LabelFor(pages, finding.Evidence, page));
+            }).ToArray();
+        var figures = CheckpointCrossFileFigures.Collect(fileText);
         return new WorkspaceFilePreview
         {
             Highlights = highlights,
             HighlightPages = pages is null ? [] : highlights.Select(text => pages.Locate(text) ?? 0).ToArray(),
-            Requirements = pages is null ? requirements : requirements.Select(finding => WithPage(finding, pages.Locate(finding.Evidence))).ToArray(),
-            Conflicts = CheckpointFigureConflicts.Find(fileText),
-            StatusItems = CheckpointStatusLines.Find(fileText),
-            Figures = CheckpointCrossFileFigures.Collect(fileText),
+            Requirements = located,
+            Conflicts = conflicts,
+            StatusItems = statusItems,
+            Figures = figures,
+            Weaknesses = CheckpointReviewFindings.Find(fileText, requirements, conflicts, statusItems, littleText, pages),
             IgnoredInstructions = ignoredInstructions,
+            InputCut = inputCut,
+            IgnoredInstructionItems = (ignoredSentences ?? []).Take(MaximumIgnoredSentences).Select(sentence =>
+            {
+                var page = pages?.Locate(sentence.Text);
+                var text = CheckpointSummaryText.Clip(sentence.Text, CheckpointSummaryLimits.MaxEvidenceCharacters);
+                return new WorkspaceIgnoredInstruction
+                {
+                    Text = text, Page = page, Label = CheckpointPageLocator.LabelFor(pages, sentence.Text, page), Hidden = sentence.Hidden
+                };
+            }).ToArray(),
             LittleText = littleText
         };
     }
 
-    private static WorkspaceFileRequirementFinding WithPage(WorkspaceFileRequirementFinding finding, int? page) => new()
+    private static WorkspaceFileRequirementFinding WithPage(WorkspaceFileRequirementFinding finding, int? page, string? label) => new()
     {
         Index = finding.Index, Kind = finding.Kind, Title = finding.Title, Finding = finding.Finding, Evidence = finding.Evidence,
-        EvidencePage = page, Weight = finding.Weight, Assessment = finding.Assessment, Cues = finding.Cues
+        EvidencePage = page, EvidenceLabel = label ?? (finding.Evidence is null ? null : CheckpointPageLocator.QuoteLabel(finding.Evidence)), Weight = finding.Weight, Assessment = finding.Assessment, Cues = finding.Cues
     };
 
     /// <summary>
