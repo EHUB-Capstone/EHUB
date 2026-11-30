@@ -1,5 +1,6 @@
 # Bàn giao tính năng AI tóm tắt bài nộp checkpoint
 
+> **Cập nhật v23: xem [AI_CHECKPOINT_SUMMARY_V23.md](AI_CHECKPOINT_SUMMARY_V23.md)** (trạng thái hiện tại). Các phần sau trong tài liệu này đã cũ so với v23 và chỉ còn là lịch sử: mục 1 (mô tả kết quả: nay là tổng quan, ưu điểm, nhược điểm, gợi ý chỉnh sửa; không còn "câu then chốt" trong bản đầy đủ), 3.2.1 (bố cục thẻ: khối "Needs attention" đã bỏ), 6.1 (bộ lọc chèn lệnh nay trả cả các câu bị bỏ và nhãn chữ ẩn), 6.5 (bản dịch tổng quan nay có bước dịch riêng và dịch lại từng câu), 7.3 (số liệu giữa các checkpoint không còn hiển thị) và 13 (danh sách chưa làm).
 > Cập nhật v12: xem [AI_CHECKPOINT_SUMMARY_V12.md](AI_CHECKPOINT_SUMMARY_V12.md).
 > Ghi nhận benchmark bên dưới thuộc v11. Mã nguồn và hai migration đánh dấu "chưa commit" trong bản bàn giao cũ đã vào `develop`; không chỉnh sửa các migration đó.
 > Các thay đổi v12 đang được kiểm thử trên nhánh `AI`; tài liệu này không xác nhận trạng thái đã deploy trên VPS.
