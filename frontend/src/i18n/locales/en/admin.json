@@ -831,7 +831,7 @@
     "loginEmailWorkEmail": "Login email (work email)",
     "addingItCreatesTheMentorS": "Adding it creates the mentor's account, switches their teams to it and moves them to Accounts. They set a password with Forgot Password.",
     "fullName": "Full name *",
-    "fptEmail": "Fpt Email",
+    "fptEmail": "FPT Email",
     "optionalNotTheLoginEmail": "Optional. Not the login email.",
     "company": "Company",
     "currentAddress": "Current address",

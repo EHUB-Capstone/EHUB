@@ -108,6 +108,44 @@ public sealed class MentorCvEnrichmentTests
     }
 
     [Fact]
+    public void ReimportingATableReplacesTheOldOneCellPerLineCopyAndKeepsTypedText()
+    {
+        const string row = "12/2023-nay | DX Tech | Giám Đốc Marketing | Phụ trách kinh doanh";
+        var profile = new MentorProfile
+        {
+            Experience = "Tư vấn startup nhiều năm\n12/2023-nay\nDX Tech\nGiám Đốc Marketing\nPhụ trách kinh doanh"
+        };
+        var extracted = new MentorCvProfileData(null, row, []);
+
+        MentorCvProfileEnrichment.Apply(profile, extracted);
+        var once = profile.Experience;
+        MentorCvProfileEnrichment.Apply(profile, extracted);
+
+        profile.Experience.Should().Be("Tư vấn startup nhiều năm\n" + row);
+        profile.Experience.Should().Be(once);
+    }
+
+    [Fact]
+    public void OneCellLinesAreKeptWhenTheNewTextHasNoTableRows()
+    {
+        var profile = new MentorProfile { Experience = "DX Tech\nGiám Đốc Marketing" };
+
+        MentorCvProfileEnrichment.Apply(profile, new MentorCvProfileData(null, "DX Tech\nCông ty khác", []));
+
+        profile.Experience.Should().Be("DX Tech\nGiám Đốc Marketing\nCông ty khác");
+    }
+
+    [Fact]
+    public void ReimportingATableIntoAProfileWhoseOldLinesAllRepeatedStartsFromTheRows()
+    {
+        var profile = new MentorProfile { Bio = "Tiếng Anh\nTOEFL iBT" };
+
+        MentorCvProfileEnrichment.Apply(profile, new MentorCvProfileData("Tiếng Anh | TOEFL iBT | 106", null, []));
+
+        profile.Bio.Should().Be("Tiếng Anh | TOEFL iBT | 106");
+    }
+
+    [Fact]
     public void FactsPastTheNarrativeLimitRemainAvailableAsSourceBackedExperience()
     {
         const string relevant = "Built Python services for an EdTech project";

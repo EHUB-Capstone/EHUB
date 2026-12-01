@@ -224,6 +224,98 @@ public sealed class MentorCvExtractionTests
     }
 
     [Fact]
+    public async Task DocxReaderWritesEachMultiCellTableRowAsOneLineAndKeepsEmptyCells()
+    {
+        var reader = new MentorCvTextReader(Substitute.For<IDocumentPreviewConverter>());
+        var bytes = DocxBlocks(
+            Para("IV. KINH NGHIỆM LÀM VIỆC"),
+            Table(
+                Row(Lines("Thời gian", "(Từ tháng/năm", "đến tháng/năm)"), Cell("Tên công ty"), Cell("Chức danh"), Cell("Mô tả")),
+                Row(Cell("12/2023-nay"), Cell("DX Tech"), Cell("Giám Đốc"), Cell("Phụ trách kinh doanh & marketing")),
+                Row(Cell(), Cell("GMAT"), Cell("680"), Cell("2016")),
+                Row(Cell("Tiếng Anh"), Cell("TOEFL iBT"), Cell("106"), Cell("2016"), Cell(), Cell(), Cell(), Cell()),
+                Row(Cell("2014"), Cell("Tiếng Ý | B1"), Cell("Đạt")),
+                Row(Cell("Trình độ", span: 3), Cell("x")),
+                Row(Cell("* Tên chuyên đề: Giám sát hạ tầng", span: 4), Cell(), Cell()),
+                Row(Lines("Dòng một", "Dòng hai"), Cell(), Cell()),
+                Row(Cell(), Cell("  "), Cell())),
+            Para("Ghi chú sau bảng"));
+
+        var result = await reader.ReadAsync(bytes, ".docx", default);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Split('\n').Select(line => line.TrimEnd('\r')).Where(line => line.Length > 0).Should().Equal(
+            "IV. KINH NGHIỆM LÀM VIỆC",
+            "Thời gian (Từ tháng/năm đến tháng/năm) | Tên công ty | Chức danh | Mô tả",
+            "12/2023-nay | DX Tech | Giám Đốc | Phụ trách kinh doanh & marketing",
+            " | GMAT | 680 | 2016",
+            "Tiếng Anh | TOEFL iBT | 106 | 2016",
+            "2014 | Tiếng Ý / B1 | Đạt",
+            "Trình độ |  |  | x",
+            "* Tên chuyên đề: Giám sát hạ tầng",
+            "Dòng một",
+            "Dòng hai",
+            "Ghi chú sau bảng");
+    }
+
+    [Fact]
+    public async Task DocxReaderRejectsPathologicallyDeepNestingWithoutExhaustingTheStack()
+    {
+        var reader = new MentorCvTextReader(Substitute.For<IDocumentPreviewConverter>());
+        const string ns = "xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main'";
+        var xml = $"<w:document {ns}>" + string.Concat(Enumerable.Repeat("<w:sdt>", 5000)) + "<w:p><w:r><w:t>x</w:t></w:r></w:p>" +
+            string.Concat(Enumerable.Repeat("</w:sdt>", 5000)) + "</w:document>";
+
+        (await reader.ReadAsync(ZipXml(xml), ".docx", default)).IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task TableRowsFromAWordFormSurviveParsingAsOneLineWithEveryCellInItsColumn()
+    {
+        var reader = new MentorCvTextReader(Substitute.For<IDocumentPreviewConverter>());
+        var bytes = DocxBlocks(
+            Para("I. THÔNG TIN CÁ NHÂN"),
+            Table(Row(Cell("Họ và tên"), Cell("PRIVATE_PERSON_MARKER"))),
+            Para("III. QUÁ TRÌNH ĐÀO TẠO"),
+            Table(
+                Row(Cell("Thời gian"), Cell("Tên trường/cơ sở đào tạo, quốc gia"), Cell("Chuyên ngành đào tạo"), Cell("Loại hình đào tạo"), Cell("Xếp loại/Điểm")),
+                Row(Cell("2010-2014"), Cell("Đại học Demo"), Cell("Tài chính"), Cell("Cử nhân"), Cell("Giỏi"))),
+            Para("IV. KINH NGHIỆM LÀM VIỆC"),
+            Table(
+                Row(Cell("Thời gian"), Cell("Tên công ty/đơn vị, lĩnh vực hoạt động"), Cell("Chức danh công việc"), Cell("Mô tả công việc")),
+                Row(Cell("12/2023-nay"), Cell("DX Tech"), Cell("Giám đốc Marketing"), Cell("Phụ trách kinh doanh"))),
+            Para("V. TRÌNH ĐỘ NGOẠI NGỮ & VI TÍNH"),
+            Para("5.1. Ngoại ngữ (Nếu là chứng chỉ IELTS, TOEFL, TOEIC vui lòng cho biết số điểm):"),
+            Table(
+                Row(Cell("Các ngoại ngữ có thể sử dụng"), Lines("Bằng/", "Chứng chỉ"), Lines("Xếp loại/", "Điểm"), Cell("Ngày cấp"), Cell("Trình độ sử dụng", span: 4)),
+                Row(Cell(), Cell(), Cell(), Cell(), Cell("Nghe"), Cell("Nói"), Cell("Đọc"), Cell("Viết")),
+                Row(Cell("Tiếng Anh"), Cell("TOEFL iBT"), Cell("106"), Cell("2016"), Cell(), Cell(), Cell(), Cell()),
+                Row(Cell(), Cell("GMAT"), Cell("680"), Cell("2016"), Cell(), Cell(), Cell(), Cell())));
+
+        var parsed = MentorCvProfileParser.Parse(await ReadText(reader, bytes));
+
+        parsed.IsSuccess.Should().BeTrue();
+        var experience = parsed.Value.Experience!.Split('\n');
+        experience.Should().Contain("12/2023-nay | DX Tech | Giám đốc Marketing | Phụ trách kinh doanh");
+        var bio = parsed.Value.Bio!.Split('\n');
+        bio.Should().Contain("2010-2014 | Đại học Demo | Tài chính | Cử nhân | Giỏi")
+            .And.Contain("Tiếng Anh | TOEFL iBT | 106 | 2016")
+            .And.Contain("| GMAT | 680 | 2016");
+        parsed.Value.Expertise.Should().Contain("Marketing");
+        (parsed.Value.Bio + parsed.Value.Experience).Should().NotContain("PRIVATE_");
+    }
+
+    [Fact]
+    public void TableRowsStillYieldSkillsFromEachCellAndDropRowsThatOnlyHeldContactDetails()
+    {
+        var parsed = MentorCvProfileParser.Parse("Work experience\n2020-2023 | Demo Co | Marketing director | Led sales\nprivate@example.test | +84 912 345 678");
+
+        parsed.IsSuccess.Should().BeTrue();
+        parsed.Value.Experience.Should().Be("2020-2023 | Demo Co | Marketing director | Led sales");
+        parsed.Value.Expertise.Should().Contain(["Marketing", "Sales"]);
+    }
+
+    [Fact]
     public async Task PdfReaderExtractsRealPdfTextAndRejectsEmptyAndMalformedPdf()
     {
         var reader = new MentorCvTextReader(Substitute.For<IDocumentPreviewConverter>());
@@ -400,6 +492,32 @@ public sealed class MentorCvExtractionTests
                 new XElement(word + "r", new XElement(word + "t", line[(line.Length / 2)..]))))));
         return ZipXml(new XDocument(new XElement(word + "document", new XElement(word + "body", new XElement(word + "tbl", paragraphs)))).ToString());
     }
+
+    private static readonly XNamespace W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+    private static async Task<string> ReadText(MentorCvTextReader reader, byte[] bytes)
+    {
+        var result = await reader.ReadAsync(bytes, ".docx", default);
+        result.IsSuccess.Should().BeTrue();
+        return result.Value;
+    }
+
+    private static XElement Para(string text) => new(W + "p", new XElement(W + "r", new XElement(W + "t", text)));
+
+    private static XElement Cell(string text = "", int span = 1) => Lines(span, text);
+
+    // One paragraph per entry, so a cell can hold the several lines Word produces for a wrapped header.
+    private static XElement Lines(params string[] paragraphs) => Lines(1, paragraphs);
+
+    private static XElement Lines(int span, params string[] paragraphs) => new(W + "tc",
+        new XElement(W + "tcPr", span > 1 ? new XElement(W + "gridSpan", new XAttribute(W + "val", span)) : null),
+        paragraphs.Where(text => text.Length > 0).Select(Para).DefaultIfEmpty(new XElement(W + "p")));
+
+    private static XElement Row(params XElement[] cells) => new(W + "tr", cells);
+    private static XElement Table(params XElement[] rows) => new(W + "tbl", rows);
+
+    private static byte[] DocxBlocks(params XElement[] blocks) =>
+        ZipXml(new XDocument(new XElement(W + "document", new XElement(W + "body", blocks))).ToString());
 
     private static byte[] ZipXml(string xml)
     {

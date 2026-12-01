@@ -54,9 +54,13 @@ public static class MentorCvProfileParser
             // Strip contact details even if placed inside a professional section.
             line = Regex.Replace(line, @"[\w.+-]+@[\w.-]+\.[\p{L}]{2,}|https?://\S+|(?<!\d)(?:\+?\d[ ().-]*){9,15}(?!\d)",
                 "", RegexOptions.IgnoreCase, RegexTimeout).Trim();
-            if (line.Length == 0) continue;
+            // A row whose cells were all contact details leaves only separators behind.
+            if (line.Trim('|', ' ').Length == 0) continue;
             (section == Section.Experience ? experience : summary).Add(line);
-            if (section != Section.Education) declaredExpertise.Add(line);
+            // A table row is stored as one line with " | " between cells. Skills are still read cell by cell,
+            // so a negation or sentence break in one cell never changes how its neighbours are understood.
+            if (section != Section.Education)
+                declaredExpertise.AddRange(line.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
         }
         if (summary.Count == 0 && experience.Count == 0)
             return Result.Failure<MentorCvProfileData>(ErrorCodes.CommonValidationError,
