@@ -3,6 +3,8 @@ import { Building2, Download, FileText, Link2 } from 'lucide-react';
 import Button from '../ui/Button';
 import type { MentorProfile } from '../../types/mentoring';
 import { parseMentorCvFormBio, parseMentorProfessionalExperience } from '../../utils/mentorDirectoryBio';
+import { parseMentorExperienceTable } from '../../utils/mentorCvTables';
+import { MentorExperienceTable, MentorLanguageTable } from '../mentor/MentorCvTables';
 import { useTranslation } from 'react-i18next';
 
 interface MentorProfileSummaryProps {
@@ -31,7 +33,8 @@ export default function MentorProfileSummary({ profile, onDownload, downloading 
   const [bioExpanded, setBioExpanded] = useState(false);
   const bio = profile.bio?.trim() ?? '';
   const parsedBio = parseMentorCvFormBio(bio);
-  const workExperience = parseMentorProfessionalExperience(profile.experience);
+  const experienceTable = parseMentorExperienceTable(profile.experience);
+  const workExperience = parseMentorProfessionalExperience(experienceTable.notes.join('\n'));
   const tagGroups = [
     { title: t('mentorProfileSummary.expertise'), values: profile.expertise },
     { title: t('mentorProfileSummary.skills'), values: profile.technologySkills },
@@ -79,8 +82,12 @@ export default function MentorProfileSummary({ profile, onDownload, downloading 
           <h4 className="text-body font-semibold text-slate-800">{t('mentorDetailModal.thesisTopic')}</h4>
           <ul className="mt-2 space-y-2">{parsedBio.thesis.map((detail, index) => <li key={`${detail}-${index}`} className="rounded-lg bg-slate-50 px-3 py-2 text-body-sm leading-6 text-slate-600">{detail}</li>)}</ul>
         </div>}
-        {parsedBio.languagesAndCertificates.length > 0 && <div>
+        {parsedBio.languageRows.length > 0 && <div>
           <h4 className="text-body font-semibold text-slate-800">{t('mentorDetailModal.languagesCertificates')}</h4>
+          <div className="mt-2"><MentorLanguageTable rows={parsedBio.languageRows} /></div>
+        </div>}
+        {parsedBio.languagesAndCertificates.length > 0 && <div>
+          {parsedBio.languageRows.length === 0 && <h4 className="text-body font-semibold text-slate-800">{t('mentorDetailModal.languagesCertificates')}</h4>}
           <ul id="mentor-professional-bio-details" className="mt-2 grid gap-2 sm:grid-cols-2">
             {(bioExpanded ? parsedBio.languagesAndCertificates : parsedBio.languagesAndCertificates.slice(0, 6)).map((detail, index) => <li key={`${detail}-${index}`} className="rounded-lg bg-slate-50 px-3 py-2 text-body-sm leading-6 text-slate-600">{detail}</li>)}
           </ul>
@@ -101,9 +108,10 @@ export default function MentorProfileSummary({ profile, onDownload, downloading 
     </section>
     <section className="border-t border-slate-200 pt-5">
       <h3 className="text-subheading text-secondary">{t('mentorProfileSummary.workExperience')}</h3>
+      {experienceTable.rows.length > 0 && <div className="mt-3"><MentorExperienceTable rows={experienceTable.rows} /></div>}
       {workExperience.length > 0 ? <ul className="mt-3 space-y-2">{workExperience.map((entry, index) =>
         <li key={`${entry}-${index}`} className="rounded-lg bg-slate-50 px-3 py-2 text-body leading-6 text-slate-600">{entry}</li>)}</ul>
-        : <p className="mt-2 text-body text-slate-500">{t('mentorProfileSummary.noWorkExperienceAddedYet')}</p>}
+        : experienceTable.rows.length === 0 && <p className="mt-2 text-body text-slate-500">{t('mentorProfileSummary.noWorkExperienceAddedYet')}</p>}
       {profile.experiences.length > 0 && <ul className="mt-4 space-y-3">{profile.experiences.map(entry =>
         <li key={`${entry.kind}:${entry.area}`} className="rounded-xl bg-slate-50 p-4 text-body">
           <p className="font-medium text-slate-900">{entry.area}</p>

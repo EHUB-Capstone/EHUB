@@ -24,6 +24,24 @@
     "editProfile": "Chỉnh sửa hồ sơ",
     "availability": "Khả năng tham gia"
   },
+  "mentorCvTables": {
+    "experienceCaption": "Kinh nghiệm làm việc ghi trong CV",
+    "languageCaption": "Ngoại ngữ và chứng chỉ ghi trong CV",
+    "period": "Thời gian",
+    "organization": "Công ty / lĩnh vực",
+    "position": "Chức danh",
+    "description": "Mô tả công việc",
+    "language": "Ngoại ngữ",
+    "certificate": "Bằng / Chứng chỉ",
+    "score": "Xếp loại / Điểm",
+    "issuedDate": "Ngày cấp",
+    "listening": "Nghe",
+    "speaking": "Nói",
+    "reading": "Đọc",
+    "writing": "Viết",
+    "levelLegend": "Trình độ sử dụng: 5 Xuất sắc · 4 Tốt · 3 Khá · 2 Trung bình · 1 Kém",
+    "notProvided": "Không có"
+  },
   "mentorProfileSummary": {
     "expertise": "Chuyên môn",
     "skills": "Kỹ năng",

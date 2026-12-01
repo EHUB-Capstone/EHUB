@@ -24,6 +24,24 @@
     "editProfile": "Edit profile",
     "availability": "Availability"
   },
+  "mentorCvTables": {
+    "experienceCaption": "Work experience listed in the CV",
+    "languageCaption": "Foreign languages and certificates listed in the CV",
+    "period": "Period",
+    "organization": "Company / field",
+    "position": "Position",
+    "description": "Job description",
+    "language": "Language",
+    "certificate": "Certificate",
+    "score": "Grade / score",
+    "issuedDate": "Issued",
+    "listening": "Listening",
+    "speaking": "Speaking",
+    "reading": "Reading",
+    "writing": "Writing",
+    "levelLegend": "Proficiency: 5 Excellent · 4 Good · 3 Fair · 2 Average · 1 Poor",
+    "notProvided": "Not provided"
+  },
   "mentorProfileSummary": {
     "expertise": "Expertise",
     "skills": "Skills",

@@ -36,13 +36,40 @@ internal static class MentorCvProfileEnrichment
     {
         if (string.IsNullOrWhiteSpace(extracted)) return existing;
         if (string.IsNullOrWhiteSpace(existing)) return extracted;
-        var merged = existing;
-        foreach (var line in extracted.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        var extractedLines = extracted.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var merged = RemoveLinesRepeatedByTableRows(existing, extractedLines);
+        foreach (var line in extractedLines)
         {
             if (merged.Contains(line, StringComparison.Ordinal)) continue;
             // Never truncate an existing manual value or append a partial source sentence.
-            if (merged.Length + 1 + line.Length <= maximum) merged += "\n" + line;
+            var separator = merged.Length == 0 ? "" : "\n";
+            if (merged.Length + separator.Length + line.Length <= maximum) merged += separator + line;
         }
         return merged;
     }
+
+    /// <summary>
+    /// An earlier import stored every table cell on its own line; the same table now arrives as one line per row.
+    /// Appending the rows would leave both forms in the profile, so the old single-cell lines that a new row already
+    /// contains are removed. Lines that no row contains (text typed by a reviewer) are never touched.
+    /// </summary>
+    private static string RemoveLinesRepeatedByTableRows(string existing, string[] extractedLines)
+    {
+        var rowText = string.Join(' ', extractedLines.Where(IsTableRow).Select(Normalize));
+        if (rowText.Length == 0) return existing;
+
+        var lines = existing.Split('\n');
+        var kept = lines.Where(line =>
+        {
+            var plain = Normalize(line);
+            return plain.Length == 0 || IsTableRow(line) || !rowText.Contains(plain, StringComparison.Ordinal);
+        }).ToArray();
+        return kept.Length == lines.Length ? existing : string.Join('\n', kept).Trim();
+    }
+
+    // The Infrastructure reader joins the cells of a multi-cell Word table row with this separator.
+    private static bool IsTableRow(string line) => line.Contains('|');
+
+    private static string Normalize(string line) =>
+        string.Join(' ', line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant();
 }

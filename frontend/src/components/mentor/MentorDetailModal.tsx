@@ -3,6 +3,8 @@ import { isMentorCvFormLabel, formatMentorDirectoryBio, parseMentorCvFormBio, pa
 import Modal from '../ui/Modal';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
+import { MentorExperienceTable, MentorLanguageTable } from './MentorCvTables';
+import { parseMentorExperienceTable } from '../../utils/mentorCvTables';
 import { useTranslation } from 'react-i18next';
 
 interface Props {
@@ -18,7 +20,8 @@ export default function MentorDetailModal({ profile, isAdmin, onClose, onDownloa
   const { t } = useTranslation('mentoring');
   const bio = formatMentorDirectoryBio(profile.bio);
   const parsedBio = parseMentorCvFormBio(profile.bio);
-  const workExperience = parseMentorProfessionalExperience(profile.experience);
+  const experienceTable = parseMentorExperienceTable(profile.experience);
+  const workExperience = parseMentorProfessionalExperience(experienceTable.notes.join('\n'));
   const tags = [...new Set([...profile.expertise, ...profile.technologySkills, ...profile.startupDomains, ...profile.tags]
     .filter(value => value.trim() && !isMentorCvFormLabel(value)))];
 
@@ -46,20 +49,22 @@ export default function MentorDetailModal({ profile, isAdmin, onClose, onDownloa
           <h3 className="text-overline text-slate-500">{t('mentorDetailModal.thesisTopic')}</h3>
           <ul className="mt-1 space-y-1">{parsedBio.thesis.map((detail, index) => <li key={`${detail}-${index}`} className="rounded-lg bg-slate-50 px-3 py-2 text-body-sm leading-5 text-slate-600">{detail}</li>)}</ul>
         </section>}
-        {parsedBio.languagesAndCertificates.length > 0 && <section aria-label={t('mentorDetailModal.languagesAndCertificates')}>
+        {(parsedBio.languageRows.length > 0 || parsedBio.languagesAndCertificates.length > 0) && <section aria-label={t('mentorDetailModal.languagesAndCertificates')}>
           <h3 className="text-overline text-slate-500">{t('mentorDetailModal.languagesCertificates')}</h3>
-          <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">{parsedBio.languagesAndCertificates.map((detail, index) =>
-            <li key={`${detail}-${index}`} className="rounded-lg border border-slate-100 px-3 py-2 text-body-sm leading-5 text-slate-600">{detail}</li>)}</ul>
+          {parsedBio.languageRows.length > 0 && <div className="mt-2"><MentorLanguageTable rows={parsedBio.languageRows} /></div>}
+          {parsedBio.languagesAndCertificates.length > 0 && <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">{parsedBio.languagesAndCertificates.map((detail, index) =>
+            <li key={`${detail}-${index}`} className="rounded-lg border border-slate-100 px-3 py-2 text-body-sm leading-5 text-slate-600">{detail}</li>)}</ul>}
         </section>}
       </> : <section aria-label={t('mentorDetailModal.professionalBio')}>
         <h3 className="text-overline text-slate-500">{t('mentorDetailModal.professionalBio')}</h3>
         <p className="mt-1 whitespace-pre-line text-body text-slate-700">{bio || t('mentorDetailModal.noBiographyYet')}</p>
       </section>}
 
-      {workExperience.length > 0 && <section aria-label={t('mentorDetailModal.professionalExperience')}>
+      {(experienceTable.rows.length > 0 || workExperience.length > 0) && <section aria-label={t('mentorDetailModal.professionalExperience')}>
         <h3 className="text-overline text-slate-500">{t('mentorDetailModal.professionalExperience')}</h3>
-        <ul className="mt-1 space-y-1.5">{workExperience.map((entry, index) =>
-          <li key={`${entry}-${index}`} className="rounded-lg bg-slate-50 px-3 py-2 text-body-sm leading-5 text-slate-600">{entry}</li>)}</ul>
+        {experienceTable.rows.length > 0 && <div className="mt-1"><MentorExperienceTable rows={experienceTable.rows} /></div>}
+        {workExperience.length > 0 && <ul className="mt-1 space-y-1.5">{workExperience.map((entry, index) =>
+          <li key={`${entry}-${index}`} className="rounded-lg bg-slate-50 px-3 py-2 text-body-sm leading-5 text-slate-600">{entry}</li>)}</ul>}
       </section>}
       {tags.length > 0 && <section aria-label={t('mentorDetailModal.areasAndSkills')}>
         <h3 className="text-overline text-slate-500">{t('mentorDetailModal.areasSkills')}</h3>
