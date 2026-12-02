@@ -86,7 +86,7 @@ internal static class CheckpointSummaryOutput
                 }
             }
             overviewText = CheckpointFigureConflicts.Annotate(overviewText, preview.Conflicts);
-            var keyPoints = Clean(Strings(root, "keyPoints"), CheckpointSummaryLimits.MaxKeyPoints);
+            var keyPoints = Clean(Strings(root, "keyPoints").Select(CheckpointSummaryText.StripPointLabel), CheckpointSummaryLimits.MaxKeyPoints);
             if (grounding is not null) keyPoints = keyPoints.Where(grounding.Supports).ToArray();
             var translationOf = KeyPointTranslator(root);
             // The status list and the conflict list are worked out from the file itself, so they win over the model: a
@@ -119,7 +119,7 @@ internal static class CheckpointSummaryOutput
                     return new WorkspaceSummaryClaimEvidence { Text = text, Quote = line, Page = page, Label = CheckpointPageLocator.LabelFor(pages, line, page) };
                 }
                 var finished = preview.StatusItems.Where(item => item.Status == CheckpointStatusLines.Done)
-                    .Where(item => !claims.Any(claim => CheckpointStatusLines.Covers(claim.Source, item.Text)))
+                    .Where(item => !claims.Any(claim => CheckpointStatusLines.Covers(claim.Source, item.Text) || IsSameWork(claim, item.Text)))
                     .Select(item => (Text: CheckpointFigureConflicts.Annotate(item.Text, preview.Conflicts), Evidence: LineOf(item.Text), Source: item.Text))
                     .Where(claim => claim.Evidence is not null && !CheckpointSummaryText.IsPlanOfWork(claim.Evidence.Quote) && !IsWeaknessLine(claim.Evidence))
                     .DistinctBy(claim => claim.Text, StringComparer.Ordinal)
@@ -168,6 +168,24 @@ internal static class CheckpointSummaryOutput
             };
         }
         catch (JsonException) { return null; }
+    }
+
+    /// <summary>
+    /// True when a key point of the model rests on the very line of the file that a DONE item is, or states every figure of that item
+    /// ("30 job posts and 85 student accounts"). A small model rewords the line ("posted jobs" for "job posts"), so the word match of
+    /// <see cref="CheckpointStatusLines.Covers"/> alone lets the same piece of work be listed twice.
+    /// </summary>
+    private static bool IsSameWork(
+        (string Text, WorkspaceSummaryClaimEvidence? Evidence, string Source) claim, string itemText)
+    {
+        var item = CheckpointSummaryText.Normalize(itemText);
+        if (claim.Evidence is not null && item.Length > 0)
+        {
+            var quote = CheckpointSummaryText.Normalize(claim.Evidence.Quote);
+            if (quote.Length > 0 && (quote.Contains(item, StringComparison.Ordinal) || item.Contains(quote, StringComparison.Ordinal))) return true;
+        }
+        var figures = Figures(itemText);
+        return figures.Count >= 2 && figures.IsSubsetOf(Figures(claim.Source));
     }
 
     /// <summary>
@@ -220,9 +238,9 @@ internal static class CheckpointSummaryOutput
     /// </summary>
     private static Func<string, string?> KeyPointTranslator(JsonElement root)
     {
-        var originals = Strings(root, "keyPoints").ToArray();
+        var originals = Strings(root, "keyPoints").Select(CheckpointSummaryText.StripPointLabel).ToArray();
         var translations = Strings(root, "keyPointsVi")
-            .Select(item => CheckpointSummaryText.Clean(item).TrimStart('*', '-', '•', ' ')).ToArray();
+            .Select(item => CheckpointSummaryText.StripPointLabel(CheckpointSummaryText.Clean(item).TrimStart('*', '-', '•', ' '))).ToArray();
         if (translations.Length != originals.Length) return _ => null;
         return point =>
         {

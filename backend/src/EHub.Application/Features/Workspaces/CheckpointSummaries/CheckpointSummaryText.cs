@@ -30,6 +30,22 @@ internal static partial class CheckpointSummaryText
         return builder.ToString();
     }
 
+    /// <summary>
+    /// Removes a label a small model puts in front of a key point ("Điểm mạnh: …", "Strength: …"): the list is already titled Strengths,
+    /// so the label only repeats it. The first letter is capitalised again after the label is gone.
+    /// </summary>
+    public static string StripPointLabel(string? text)
+    {
+        var value = (text ?? string.Empty).Trim();
+        var stripped = PointLabel().Replace(value, string.Empty, 1);
+        if (stripped.Length == 0 || stripped.Length == value.Length) return value;
+        return char.ToUpper(stripped[0], CultureInfo.InvariantCulture) + stripped[1..];
+    }
+
+    [GeneratedRegex(@"^(?:[-*•]+\s*)?(?:\*\*)?\s*(?:điểm\s+mạnh(?:\s+chính)?|ý\s+chính|strengths?|key\s+points?|main\s+strength)\s*\d*\s*[:\-–—]\s*(?:\*\*)?\s*",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PointLabel();
+
     public static string Redact(string text)
     {
         text = Email().Replace(text, "[email]");

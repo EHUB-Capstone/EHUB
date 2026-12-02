@@ -390,6 +390,48 @@ public sealed class CheckpointReviewFindingsTests
     }
 
     [Fact]
+    public void TryBuild_DoesNotListFinishedWorkAgain_WhenAModelPointRewordsItButCitesTheSameLine()
+    {
+        var text = EnglishOverviewSentence + "\n" + ReportWithFinishedWork;
+        var answer = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["overview"] = EnglishOverviewSentence,
+            ["keyPoints"] = new[] { "Web prototype is live with 30 job posts and 85 student accounts, so the pilot ran on a real product." },
+            ["questions"] = Array.Empty<string>()
+        });
+
+        var content = CheckpointSummaryOutput.TryBuild(answer, PreviewOf(text), new CheckpointSummaryGrounding(text))!;
+
+        content.KeyPoints.Count(point => point.Contains("85 student accounts")).Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData("Điểm mạnh: Nhóm đã có bản mô phỏng web với 85 tài khoản.", "Nhóm đã có bản mô phỏng web với 85 tài khoản.")]
+    [InlineData("**Strength:** The team ran a pilot.", "The team ran a pilot.")]
+    [InlineData("- Điểm mạnh 2 – kết quả tốt", "Kết quả tốt")]
+    [InlineData("Điểm mạnh của nhóm là rõ ràng.", "Điểm mạnh của nhóm là rõ ràng.")]
+    public void StripPointLabel_RemovesTheLabelInFrontOfAKeyPointOnly(string input, string expected) =>
+        CheckpointSummaryText.StripPointLabel(input).Should().Be(expected);
+
+    [Fact]
+    public void TryBuild_ShowsKeyPointsWithoutTheLabelTheModelPutInFront_AndKeepsTheirTranslation()
+    {
+        var answer = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["overview"] = EnglishOverviewSentence,
+            ["overviewVi"] = new[] { VietnameseOverviewSentence },
+            ["keyPoints"] = new[] { "Strength: " + EnglishPoint },
+            ["keyPointsVi"] = new[] { "Điểm mạnh: " + VietnamesePoint },
+            ["questions"] = Array.Empty<string>()
+        });
+
+        var content = CheckpointSummaryOutput.TryBuild(answer, new WorkspaceFilePreview(), new CheckpointSummaryGrounding(EnglishDeck))!;
+
+        content.KeyPoints.Should().Equal(EnglishPoint);
+        content.KeyPointTranslations.Select(item => item.Vietnamese).Should().Equal(VietnamesePoint);
+    }
+
+    [Fact]
     public void TryBuild_ListsAtMostThreeFinishedItems_AndNoMoreThanSixStrengths()
     {
         var lines = string.Concat(Enumerable.Range(1, 8).Select(number => $"DONE: Finished task number {number} for the checkpoint with {number}0 users.\n"));
