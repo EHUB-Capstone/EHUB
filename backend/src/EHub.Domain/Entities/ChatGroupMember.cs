@@ -21,4 +21,10 @@ public class ChatGroupMember : AuditableEntity
     public DateTime JoinedAt { get; set; } = DateTime.UtcNow;
     public DateTime? LeftAt { get; set; }
     public bool IsActive { get; set; } = true;
+
+    /// <summary>
+    /// UTC read pointer. Messages created after <c>LastReadAt ?? JoinedAt</c> and sent by
+    /// someone else count as unread. Never moves backwards.
+    /// </summary>
+    public DateTime? LastReadAt { get; set; }
 }

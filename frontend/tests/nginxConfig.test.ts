@@ -81,3 +81,11 @@ for (const { name, config, normalPrefix } of aiProxyConfigs) {
     assert.match(normal[2], /proxy_read_timeout 60s;/);
   });
 }
+
+test('chat realtime route never logs its URL, because the SignalR token is in the query string', () => {
+  const block = locationBlock('location /api/realtime/chat {');
+  assert.match(block, /access_log off;/);
+  // WebSocket upgrade must be forwarded, and the route must precede the generic /api/ proxy.
+  assert.match(block, /proxy_set_header Upgrade \$http_upgrade;/);
+  assert.ok(nginxConfig.indexOf('location /api/realtime/chat {') < nginxConfig.indexOf('location /api/ {'));
+});

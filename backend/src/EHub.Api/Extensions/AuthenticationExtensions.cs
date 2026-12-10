@@ -78,6 +78,16 @@ public static class AuthenticationExtensions
             {
                 OnMessageReceived = context =>
                 {
+                    // Browsers cannot set an Authorization header on a WebSocket, so the SignalR client sends the
+                    // access token as a query parameter. It is read for the chat hub path only; the reverse proxy
+                    // must not write that query string to its access log (see nginx configuration).
+                    if (context.HttpContext.Request.Path.StartsWithSegments(EHub.Api.Realtime.ChatHub.Path))
+                    {
+                        var accessToken = context.Request.Query["access_token"].ToString();
+                        if (!string.IsNullOrEmpty(accessToken)) context.Token = accessToken;
+                        return Task.CompletedTask;
+                    }
+
                     if (!context.HttpContext.WebSockets.IsWebSocketRequest ||
                         context.HttpContext.Request.Path != "/api/realtime/project-directions")
                         return Task.CompletedTask;
