@@ -31,8 +31,8 @@ public sealed class GetChatMembersQueryHandler(
                 "You cannot access this chat group.");
         }
 
-        // Email is personal data: only staff who manage the class may see it.
-        var canViewEmail =
+        // Email and account ids are personal data: only staff who manage the class (and each person's own id) see them.
+        var canViewPrivate =
             roles.Contains(SystemRoles.Admin, StringComparer.OrdinalIgnoreCase) ||
             roles.Contains(SystemRoles.Lecturer, StringComparer.OrdinalIgnoreCase);
 
@@ -57,13 +57,11 @@ public sealed class GetChatMembersQueryHandler(
             .Select(row => new ChatMemberResponse
             {
                 Id = row.Id,
-                // A user id is already visible as a message sender id, and the client needs it to
-                // resolve nicknames and mentions, so it is returned to every member.
-                UserId = row.AccountId,
+                UserId = canViewPrivate || row.AccountId == userId ? row.AccountId : null,
                 StudentId = row.StudentId,
                 StudentCode = row.StudentCode,
                 DisplayName = row.StudentName ?? row.UserName ?? "Member",
-                Email = canViewEmail ? row.StudentEmail ?? row.UserEmail : null,
+                Email = canViewPrivate ? row.StudentEmail ?? row.UserEmail : null,
                 Role = row.Role.ToString().ToUpperInvariant(),
                 Nickname = row.Nickname,
                 IsCurrentUser = row.AccountId == userId

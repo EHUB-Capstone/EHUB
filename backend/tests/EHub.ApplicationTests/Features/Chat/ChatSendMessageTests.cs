@@ -208,15 +208,29 @@ public sealed class ChatSendMessageTests
             Text = "@x @y",
             Mentions =
             [
-                new ChatMentionRequest { UserId = h.Bob.Id, Name = "FORGED NAME" },
-                new ChatMentionRequest { UserId = h.Outsider.Id, Name = "Outsider" },
-                new ChatMentionRequest { UserId = h.Bob.Id, Name = "duplicate" },
-                new ChatMentionRequest { UserId = null, Name = "everyone" }
+                new ChatMentionRequest { MemberId = bobMember.Id, Name = "FORGED NAME" },
+                new ChatMentionRequest { MemberId = Guid.NewGuid(), Name = "Not a member of this group" },
+                new ChatMentionRequest { MemberId = bobMember.Id, Name = "duplicate" },
+                new ChatMentionRequest { MemberId = null, Name = "everyone" }
             ]
         });
 
         result.Value!.Mentions.Should().ContainSingle()
-            .Which.Should().BeEquivalentTo(new { UserId = (Guid?)h.Bob.Id, Name = "Bobby" });
+            .Which.Should().BeEquivalentTo(new { MemberId = (Guid?)bobMember.Id, Name = "Bobby" });
+    }
+
+    [Fact]
+    public async Task Message_CarriesSenderMemberIdAndNickname()
+    {
+        await using var h = await ChatWriteHarness.CreateAsync();
+        h.AliceMember.Nickname = "Ali";
+        await h.Db.SaveChangesAsync();
+
+        var result = await h.Send().HandleAsync(h.Group.Id, h.Alice.Id, ChatTestData.StudentRoles,
+            new SendChatMessageRequest { Text = "hello" });
+
+        result.Value!.SenderMemberId.Should().Be(h.AliceMember.Id);
+        result.Value.SenderNickname.Should().Be("Ali");
     }
 
     [Fact]
@@ -227,7 +241,7 @@ public sealed class ChatSendMessageTests
         var result = await h.Send().HandleAsync(h.Group.Id, h.Alice.Id, ChatTestData.StudentRoles, new SendChatMessageRequest
         {
             Text = "spam",
-            Mentions = Enumerable.Range(0, 21).Select(_ => new ChatMentionRequest { UserId = Guid.NewGuid() }).ToList()
+            Mentions = Enumerable.Range(0, 21).Select(_ => new ChatMentionRequest { MemberId = Guid.NewGuid() }).ToList()
         });
 
         result.Error.Code.Should().Be(ErrorCodes.CommonValidationError);

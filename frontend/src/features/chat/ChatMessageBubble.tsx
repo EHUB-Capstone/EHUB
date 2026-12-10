@@ -11,8 +11,6 @@ interface ChatMessageBubbleProps {
   message: ChatMessage;
   isMine: boolean;
   currentUserId: string;
-  /** The sender's nickname in this group, when one is set. */
-  nickname: string | null;
   /** False when the group is read-only or the caller is not a member. */
   canInteract: boolean;
   onEdit: (message: ChatMessage) => void;
@@ -28,7 +26,7 @@ const ROLE_KEYS: Record<string, string> = {
 };
 
 const ChatMessageBubble = ({
-  message, isMine, currentUserId, nickname, canInteract, onEdit, onRevoke, onReact,
+  message, isMine, currentUserId, canInteract, onEdit, onRevoke, onReact,
 }: ChatMessageBubbleProps) => {
   const { t } = useTranslation('community');
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -38,6 +36,7 @@ const ChatMessageBubble = ({
   const reactions = groupReactions(message.reactions, currentUserId);
   const attachment = !message.isRevoked && isSafeAttachmentUrl(message.attachment?.url) ? message.attachment : null;
   const canManage = canInteract && isMine && !message.isRevoked;
+  const nickname = message.senderNickname;
   const displayName = nickname || message.senderName;
   const roleKey = ROLE_KEYS[message.senderRole.toUpperCase()];
 

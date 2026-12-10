@@ -94,7 +94,8 @@ public sealed class EditChatMessageCommandHandler(
                 continue;
             }
 
-            var response = ChatMessageMapper.ToResponse(message);
+            var response = ChatMessageMapper.ToResponse(
+                message, await ChatMemberDirectory.LoadAsync(context, chatGroupId, cancellationToken));
             await broadcaster.BroadcastUpdatedAsync(response, cancellationToken);
             return Result.Success(response);
         }

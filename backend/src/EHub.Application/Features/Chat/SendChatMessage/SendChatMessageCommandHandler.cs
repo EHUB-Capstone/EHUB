@@ -102,7 +102,8 @@ public sealed class SendChatMessageCommandHandler(
         context.ChatMessages.Add(message);
         await context.SaveChangesAsync(cancellationToken);
 
-        var response = ChatMessageMapper.ToResponse(message);
+        var response = ChatMessageMapper.ToResponse(
+            message, await ChatMemberDirectory.LoadAsync(context, chatGroupId, cancellationToken));
         await broadcaster.BroadcastCreatedAsync(response, cancellationToken);
         return Result.Success(response);
     }

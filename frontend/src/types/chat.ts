@@ -41,7 +41,8 @@ export interface ChatSticker {
 }
 
 export interface ChatMention {
-  userId: string | null;
+  /** The group member row; account ids of other people are never sent to the client. */
+  memberId: string | null;
   name: string;
 }
 
@@ -49,6 +50,10 @@ export interface ChatMessage {
   id: string;
   chatGroupId: string;
   senderId: string;
+  /** The sender's member row in this group; null once they are no longer an active member. */
+  senderMemberId: string | null;
+  /** The sender's nickname in this group, if set. */
+  senderNickname: string | null;
   senderName: string;
   senderRole: string;
   messageType: string;
@@ -73,6 +78,7 @@ export interface ChatMessagePage {
 
 export interface ChatMember {
   id: string;
+  /** Only present for the current user and for Admin/Lecturer callers. */
   userId: string | null;
   studentId: string | null;
   studentCode: string | null;
@@ -105,7 +111,8 @@ export interface ChatMessagesQuery {
 }
 
 export interface ChatMentionInput {
-  userId: string;
+  /** `ChatMember.id` of the person being mentioned. */
+  memberId: string;
   name: string;
 }
 

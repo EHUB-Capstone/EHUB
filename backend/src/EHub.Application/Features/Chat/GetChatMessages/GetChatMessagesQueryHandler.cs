@@ -59,10 +59,11 @@ public sealed class GetChatMessagesQueryHandler(
             .ToListAsync(cancellationToken);
 
         var hasMore = rows.Count > pageSize;
+        var directory = await ChatMemberDirectory.LoadAsync(context, chatGroupId, cancellationToken);
         var items = rows
             .Take(pageSize)
             .Reverse()
-            .Select(ChatMessageMapper.ToResponse)
+            .Select(message => ChatMessageMapper.ToResponse(message, directory))
             .ToList();
 
         return Result.Success(new ChatMessagePageResponse { Items = items, HasMore = hasMore });

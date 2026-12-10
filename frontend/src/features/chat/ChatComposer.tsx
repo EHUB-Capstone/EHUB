@@ -18,7 +18,6 @@ import {
 } from './chatUtils';
 
 interface ChatComposerProps {
-  currentUserId: string;
   members: ChatMember[];
   /** Message being edited, or null for a new message. */
   editing: ChatMessage | null;
@@ -29,7 +28,7 @@ interface ChatComposerProps {
 }
 
 const ChatComposer = ({
-  currentUserId, members, editing, onCancelEdit, onSend, onEdit, onUpload,
+  members, editing, onCancelEdit, onSend, onEdit, onUpload,
 }: ChatComposerProps) => {
   const { t } = useTranslation('community');
   // The parent re-mounts this component (key) when the group or the edited message changes, so the draft starts fresh.
@@ -51,8 +50,8 @@ const ChatComposer = ({
 
   const mentionQuery = findMentionQuery(text);
   const candidates = useMemo(
-    () => (mentionQuery === null ? [] : filterMentionCandidates(members, mentionQuery, currentUserId)),
-    [members, mentionQuery, currentUserId],
+    () => (mentionQuery === null ? [] : filterMentionCandidates(members, mentionQuery)),
+    [members, mentionQuery],
   );
 
   const trimmed = text.trim();

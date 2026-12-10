@@ -24,6 +24,8 @@ const message = (id: string, createdAt: string, overrides: Partial<ChatMessage> 
   id,
   chatGroupId: 'g1',
   senderId: 'u-other',
+  senderMemberId: 'm-other',
+  senderNickname: null,
   senderName: 'Other',
   senderRole: 'STUDENT',
   messageType: 'Text',
@@ -55,16 +57,16 @@ const group = (id: string, overrides: Partial<ChatGroup> = {}): ChatGroup => ({
   ...overrides,
 });
 
-const member = (userId: string | null, displayName: string, nickname: string | null = null): ChatMember => ({
-  id: `m-${displayName}`,
-  userId,
+const member = (id: string, displayName: string, nickname: string | null = null, isCurrentUser = false): ChatMember => ({
+  id,
+  userId: null,
   studentId: null,
   studentCode: null,
   displayName,
   email: null,
   role: 'STUDENT',
   nickname,
-  isCurrentUser: false,
+  isCurrentUser,
 });
 
 test('mergeMessage inserts in time order and replaces by id without duplicating', () => {
@@ -120,10 +122,9 @@ test('isSafeAttachmentUrl only allows https links', () => {
 });
 
 test('mention helpers: token, query, suggestions and insertion', () => {
-  const bob = member('u-bob', 'Bob Tran', 'Bobby');
-  const lan = member('u-lan', 'Nguyễn Thị Lan');
-  const noAccount = member(null, 'Nobody');
-  const me = member('me', 'Me');
+  const bob = member('m-bob', 'Bob Tran', 'Bobby');
+  const lan = member('m-lan', 'Nguyễn Thị Lan');
+  const me = member('m-me', 'Me', null, true);
 
   assert.equal(mentionToken(bob), '@Bobby');
   assert.equal(mentionToken(lan), '@Nguyễn_Thị_Lan');
@@ -132,38 +133,37 @@ test('mention helpers: token, query, suggestions and insertion', () => {
   assert.equal(findMentionQuery('hello @bo and'), null);
   assert.equal(findMentionQuery('mail a@b'), null, 'an @ inside a word is not a mention');
 
-  const members = [bob, lan, noAccount, me];
-  assert.deepEqual(filterMentionCandidates(members, 'ngu', 'me').map((item) => item.userId), ['u-lan'], 'diacritics-insensitive');
-  assert.deepEqual(filterMentionCandidates(members, '', 'me').map((item) => item.userId), ['u-bob', 'u-lan'], 'no self, no accountless');
+  const members = [bob, lan, me];
+  assert.deepEqual(filterMentionCandidates(members, 'ngu').map((item) => item.id), ['m-lan'], 'diacritics-insensitive');
+  assert.deepEqual(filterMentionCandidates(members, '').map((item) => item.id), ['m-bob', 'm-lan'], 'never suggests yourself');
   assert.equal(insertMention('hi @bo', bob), 'hi @Bobby ');
 });
 
 test('extractMentions keeps only tokens that are really in the text', () => {
-  const bob = member('u-bob', 'Bob Tran', 'Bobby');
-  const lan = member('u-lan', 'Nguyễn Thị Lan');
-  const noAccount = member(null, 'Nobody');
-  const members = [bob, lan, noAccount];
+  const bob = member('m-bob', 'Bob Tran', 'Bobby');
+  const lan = member('m-lan', 'Nguyễn Thị Lan');
+  const members = [bob, lan];
 
   assert.deepEqual(extractMentions('hi @Bobby, and @Nguyễn_Thị_Lan!', members), [
-    { userId: 'u-bob', name: 'Bobby' },
-    { userId: 'u-lan', name: 'Nguyễn Thị Lan' },
+    { memberId: 'm-bob', name: 'Bobby' },
+    { memberId: 'm-lan', name: 'Nguyễn Thị Lan' },
   ]);
-  assert.deepEqual(extractMentions('hi @Bobbyx and @Nobody', members), [], 'longer token or no account');
+  assert.deepEqual(extractMentions('hi @Bobbyx and @Nobody', members), [], 'longer token or unknown name');
   assert.deepEqual(extractMentions('mail me@Bobby', members), [], 'not at a word boundary');
 });
 
 test('splitMentions highlights verified mentions only', () => {
   const segments = splitMentions('hey @Bobby, see @Nguyễn_Thị_Lan.', [
-    { userId: 'u-bob', name: 'Bobby' },
-    { userId: 'u-lan', name: 'Nguyễn Thị Lan' },
+    { memberId: 'm-bob', name: 'Bobby' },
+    { memberId: 'm-lan', name: 'Nguyễn Thị Lan' },
   ]);
-  assert.deepEqual(segments.filter((item) => item.mention).map((item) => [item.text, item.userId]), [
-    ['@Bobby', 'u-bob'],
-    ['@Nguyễn_Thị_Lan', 'u-lan'],
+  assert.deepEqual(segments.filter((item) => item.mention).map((item) => [item.text, item.memberId]), [
+    ['@Bobby', 'm-bob'],
+    ['@Nguyễn_Thị_Lan', 'm-lan'],
   ]);
   assert.equal(segments.map((item) => item.text).join(''), 'hey @Bobby, see @Nguyễn_Thị_Lan.');
   assert.deepEqual(splitMentions('hey @Stranger', []).map((item) => item.mention), [false]);
-  assert.equal(splitMentions('a@Bobby', [{ userId: 'u', name: 'Bobby' }]).some((item) => item.mention), false);
+  assert.equal(splitMentions('a@Bobby', [{ memberId: 'm', name: 'Bobby' }]).some((item) => item.mention), false);
 });
 
 test('sortGroups: newest activity first, empty groups last', () => {

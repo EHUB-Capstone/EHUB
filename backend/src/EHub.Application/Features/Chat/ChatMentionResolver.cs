@@ -16,8 +16,8 @@ public sealed class ChatMentionResolver(IApplicationDbContext context)
         CancellationToken cancellationToken)
     {
         var ids = (requested ?? [])
-            .Where(item => item.UserId.HasValue)
-            .Select(item => item.UserId!.Value)
+            .Where(item => item.MemberId.HasValue)
+            .Select(item => item.MemberId!.Value)
             .Distinct()
             .Take(ChatMessageRules.MaxMentions)
             .ToList();
@@ -29,9 +29,10 @@ public sealed class ChatMentionResolver(IApplicationDbContext context)
 
         var members = await context.ChatGroupMembers.AsNoTracking()
             .Where(member => member.ChatGroupId == chatGroupId && member.IsActive && !member.IsDeleted)
+            .Where(member => ids.Contains(member.Id))
             .Select(member => new
             {
-                AccountId = member.UserId ?? (member.Student != null ? member.Student.UserId : null),
+                member.Id,
                 member.Nickname,
                 StudentName = member.Student != null ? member.Student.FullName : null,
                 UserName = member.User != null ? member.User.FullName : null
@@ -39,12 +40,9 @@ public sealed class ChatMentionResolver(IApplicationDbContext context)
             .ToListAsync(cancellationToken);
 
         return members
-            .Where(member => member.AccountId.HasValue && ids.Contains(member.AccountId.Value))
-            .GroupBy(member => member.AccountId!.Value)
-            .Select(group => group.First())
             .Select(member => new ChatMentionResponse
             {
-                UserId = member.AccountId,
+                MemberId = member.Id,
                 Name = member.Nickname ?? member.StudentName ?? member.UserName ?? "Member"
             })
             .ToList();

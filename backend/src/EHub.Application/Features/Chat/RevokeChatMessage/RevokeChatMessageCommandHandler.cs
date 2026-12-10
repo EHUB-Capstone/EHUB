@@ -53,7 +53,8 @@ public sealed class RevokeChatMessageCommandHandler(
             if (message.IsRevoked)
             {
                 // Idempotent: a retried request must not fail or push a second event.
-                return Result.Success(ChatMessageMapper.ToResponse(message));
+                return Result.Success(ChatMessageMapper.ToResponse(
+                    message, await ChatMemberDirectory.LoadAsync(context, chatGroupId, cancellationToken)));
             }
 
             // The original content stays in the database as an audit record; it is never returned again.
@@ -71,7 +72,8 @@ public sealed class RevokeChatMessageCommandHandler(
                 continue;
             }
 
-            var response = ChatMessageMapper.ToResponse(message);
+            var response = ChatMessageMapper.ToResponse(
+                message, await ChatMemberDirectory.LoadAsync(context, chatGroupId, cancellationToken));
             await broadcaster.BroadcastUpdatedAsync(response, cancellationToken);
             return Result.Success(response);
         }

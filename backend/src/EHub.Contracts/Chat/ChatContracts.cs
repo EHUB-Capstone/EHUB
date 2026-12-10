@@ -46,7 +46,8 @@ public sealed class ChatStickerResponse
 
 public sealed class ChatMentionResponse
 {
-    public Guid? UserId { get; init; }
+    /// <summary>The group member row (not the account), so peers' account ids stay private.</summary>
+    public Guid? MemberId { get; init; }
     public string Name { get; init; } = string.Empty;
 }
 
@@ -55,6 +56,10 @@ public sealed class ChatMessageResponse
     public Guid Id { get; init; }
     public Guid ChatGroupId { get; init; }
     public Guid SenderId { get; init; }
+    /// <summary>The sender's member row in this group; null when they are no longer an active member.</summary>
+    public Guid? SenderMemberId { get; init; }
+    /// <summary>The sender's nickname in this group, if they set one.</summary>
+    public string? SenderNickname { get; init; }
     public string SenderName { get; init; } = string.Empty;
     public string SenderRole { get; init; } = string.Empty;
     public string MessageType { get; init; } = string.Empty;
@@ -132,7 +137,8 @@ public sealed class ChatAttachmentRequest
 
 public sealed class ChatMentionRequest
 {
-    public Guid? UserId { get; init; }
+    /// <summary>Id of the group member being mentioned (<c>ChatMemberResponse.Id</c>).</summary>
+    public Guid? MemberId { get; init; }
     public string? Name { get; init; }
 }
 

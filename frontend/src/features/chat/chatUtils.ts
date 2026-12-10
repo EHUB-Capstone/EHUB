@@ -110,12 +110,11 @@ export const findMentionQuery = (text: string): string | null => MENTION_QUERY.e
 export const filterMentionCandidates = (
   members: ChatMember[],
   query: string,
-  currentUserId: string,
   limit = 5,
 ): ChatMember[] => {
   const spaced = query.replace(/_/g, ' ');
   return members
-    .filter((member) => member.userId && member.userId !== currentUserId)
+    .filter((member) => !member.isCurrentUser)
     .filter((member) => matchesSearchQuery(spaced, [memberLabel(member), member.displayName, member.email ?? '']))
     .slice(0, limit);
 };
@@ -127,13 +126,13 @@ const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\
 
 const tokenPattern = (token: string): RegExp => new RegExp(`(^|\\s)${escapeRegExp(token)}(?=$|[\\s.,;:!?])`, 'u');
 
-/** Members whose @token really appears in the text; only people with an account can be mentioned. */
+/** Members whose @token really appears in the text; the server re-checks that each one belongs to the group. */
 export const extractMentions = (text: string, members: ChatMember[]): ChatMentionInput[] => {
   const found: ChatMentionInput[] = [];
   for (const member of members) {
-    if (!member.userId || found.length >= MAX_MENTIONS) continue;
+    if (found.length >= MAX_MENTIONS) continue;
     if (tokenPattern(mentionToken(member)).test(text)) {
-      found.push({ userId: member.userId, name: memberLabel(member) });
+      found.push({ memberId: member.id, name: memberLabel(member) });
     }
   }
   return found;
@@ -142,15 +141,15 @@ export const extractMentions = (text: string, members: ChatMember[]): ChatMentio
 export interface TextSegment {
   text: string;
   mention: boolean;
-  userId: string | null;
+  memberId: string | null;
 }
 
 /** Splits message text so the server-verified mentions can be highlighted. */
 export const splitMentions = (text: string, mentions: ChatMention[]): TextSegment[] => {
   const tokens = mentions
     .filter((mention) => mention.name.trim())
-    .map((mention) => ({ token: `@${mention.name.trim().replace(/\s+/g, '_')}`, userId: mention.userId }));
-  if (tokens.length === 0) return [{ text, mention: false, userId: null }];
+    .map((mention) => ({ token: `@${mention.name.trim().replace(/\s+/g, '_')}`, memberId: mention.memberId }));
+  if (tokens.length === 0) return [{ text, mention: false, memberId: null }];
 
   const pattern = new RegExp(
     `(${tokens.map((item) => escapeRegExp(item.token)).sort((a, b) => b.length - a.length).join('|')})(?=$|[\\s.,;:!?])`,
@@ -162,15 +161,15 @@ export const splitMentions = (text: string, mentions: ChatMention[]): TextSegmen
     const start = match.index ?? 0;
     // A token only counts at the start of the text or after whitespace, like when it was typed.
     if (start > 0 && !/\s/u.test(text[start - 1])) continue;
-    if (start > cursor) segments.push({ text: text.slice(cursor, start), mention: false, userId: null });
+    if (start > cursor) segments.push({ text: text.slice(cursor, start), mention: false, memberId: null });
     segments.push({
       text: match[0],
       mention: true,
-      userId: tokens.find((item) => item.token === match[0])?.userId ?? null,
+      memberId: tokens.find((item) => item.token === match[0])?.memberId ?? null,
     });
     cursor = start + match[0].length;
   }
-  if (cursor < text.length) segments.push({ text: text.slice(cursor), mention: false, userId: null });
+  if (cursor < text.length) segments.push({ text: text.slice(cursor), mention: false, memberId: null });
   return segments;
 };
 

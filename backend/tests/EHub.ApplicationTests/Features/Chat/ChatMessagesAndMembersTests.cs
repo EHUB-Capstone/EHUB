@@ -123,7 +123,9 @@ public sealed class ChatMessagesAndMembersTests
         asStudent.Value!.Members.Should().OnlyContain(member => member.Email == null);
         asStudent.Value.Members.Single(member => member.IsCurrentUser).UserId.Should().Be(me.Id,
             "a student member is keyed by StudentId, so the linked account id must still resolve");
-        asLecturer.Value!.Members.Should().OnlyContain(member => member.Email != null);
+        asStudent.Value.Members.Where(member => !member.IsCurrentUser).Should().OnlyContain(member => member.UserId == null,
+            "a student must not receive classmates' account ids");
+        asLecturer.Value!.Members.Should().OnlyContain(member => member.Email != null && member.UserId != null);
         asLecturer.Value.Members.Single(member => member.IsCurrentUser).DisplayName.Should().Be("Lecturer");
     }
 

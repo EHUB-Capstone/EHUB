@@ -4,14 +4,13 @@ import { useTranslation } from 'react-i18next';
 import EmptyState from '../../components/ui/EmptyState';
 import ErrorState from '../../components/ui/ErrorState';
 import Button from '../../components/ui/Button';
-import type { ChatMember, ChatMessage } from '../../types/chat';
+import type { ChatMessage } from '../../types/chat';
 import type { ChatLoadState } from './useChatController';
 import ChatMessageBubble from './ChatMessageBubble';
 
 /** Mount with key={chatGroupId}: a different group starts at the bottom with fresh scroll state. */
 interface ChatMessageListProps {
   messages: ChatMessage[];
-  members: ChatMember[];
   state: ChatLoadState;
   hasMore: boolean;
   loadingOlder: boolean;
@@ -27,7 +26,7 @@ interface ChatMessageListProps {
 const NEAR_BOTTOM_PX = 120;
 
 const ChatMessageList = ({
-  messages, members, state, hasMore, loadingOlder, currentUserId, canInteract,
+  messages, state, hasMore, loadingOlder, currentUserId, canInteract,
   onRetry, onLoadOlder, onEdit, onRevoke, onReact,
 }: ChatMessageListProps) => {
   const { t } = useTranslation('community');
@@ -36,11 +35,6 @@ const ChatMessageList = ({
   const previousHeightRef = useRef<number | null>(null);
   const lastIdRef = useRef<string | null>(null);
   const [unseenBelow, setUnseenBelow] = useState(0);
-
-  const nicknameById = new Map<string, string>();
-  for (const member of members) {
-    if (member.userId && member.nickname) nicknameById.set(member.userId, member.nickname);
-  }
 
   const scrollToBottom = () => {
     const element = containerRef.current;
@@ -124,7 +118,6 @@ const ChatMessageList = ({
             message={message}
             isMine={message.senderId === currentUserId}
             currentUserId={currentUserId}
-            nickname={nicknameById.get(message.senderId) ?? null}
             canInteract={canInteract}
             onEdit={onEdit}
             onRevoke={onRevoke}

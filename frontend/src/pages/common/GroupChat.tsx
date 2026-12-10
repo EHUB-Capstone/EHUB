@@ -143,7 +143,6 @@ const GroupChat = () => {
                 <ChatMessageList
                   key={group.id}
                   messages={chat.messages}
-                  members={chat.members}
                   state={chat.messagesState}
                   hasMore={chat.hasMore}
                   loadingOlder={chat.loadingOlder}
@@ -169,7 +168,6 @@ const GroupChat = () => {
             {chat.canWrite ? (
               <ChatComposer
                 key={`${group.id}:${editing?.id ?? ''}`}
-                currentUserId={chat.currentUserId}
                 members={chat.members}
                 editing={editing}
                 onCancelEdit={() => setEditing(null)}
