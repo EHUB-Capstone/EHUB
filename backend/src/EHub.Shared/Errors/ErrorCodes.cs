@@ -85,6 +85,9 @@ public static class ErrorCodes
     public const string ClassAccessDenied = "CLASS_ACCESS_DENIED";
     public const string ClassNotFound = "CLASS_NOT_FOUND";
     public const string ClassArchived = "CLASS_ARCHIVED";
+
+    // Chat error codes
+    public const string ChatMessageNotFound = "CHAT_MESSAGE_NOT_FOUND";
     public const string ClassCompleted = "CLASS_COMPLETED";
     public const string ClassCompletionBlocked = "CLASS_COMPLETION_BLOCKED";
     public const string ClassValidationError = "VALIDATION_ERROR";

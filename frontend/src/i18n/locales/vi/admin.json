@@ -101,7 +101,12 @@
       "5": "Thứ Sáu",
       "6": "Thứ Bảy"
     },
-    "classCount_other": "{{count}} lớp"
+    "classCount_other": "{{count}} lớp",
+    "reopen": "Mở lại (",
+    "reopen2": "Mở lại",
+    "reopenCompletedClasses": "Mở lại {{length}} lớp đã hoàn thành?",
+    "reopenedClassesBecomeActiveAndChatWritable": "Mỗi lớp trở về trạng thái Đang hoạt động và các nhóm chat của lớp có thể nhắn tin trở lại. Mỗi lớp được kiểm tra lại về học kỳ, môn học, giảng viên và xung đột lịch hoặc phòng trước; lớp không đạt sẽ giữ nguyên trạng thái hoàn thành.",
+    "reopenClasses": "Mở lại {{length}} lớp"
   },
   "mentorProfileDetail": {
     "atRisk": "Có rủi ro",

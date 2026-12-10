@@ -36,6 +36,9 @@ public class ChatGroupConfiguration : IEntityTypeConfiguration<ChatGroup>
             .HasDefaultValue(false)
             .IsRequired();
 
+        builder.Property(g => g.LastMessageAt)
+            .HasColumnName("last_message_at");
+
         builder.Property(g => g.CreatedById)
             .HasColumnName("created_by_id")
             .IsRequired();

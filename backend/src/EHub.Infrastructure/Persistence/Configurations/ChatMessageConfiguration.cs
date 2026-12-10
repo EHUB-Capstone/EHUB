@@ -52,6 +52,10 @@ public class ChatMessageConfiguration : IEntityTypeConfiguration<ChatMessage>
             .HasColumnName("mentions_json")
             .HasColumnType("jsonb");
 
+        builder.Property(m => m.Version)
+            .IsRowVersion()
+            .HasColumnName("xmin");
+
         builder.Property(m => m.IsEdited)
             .HasColumnName("is_edited")
             .HasDefaultValue(false)

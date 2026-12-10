@@ -174,6 +174,7 @@
     "SHOWCASE_LANGUAGE_BLOCKED_SPAM": "Không được đăng nội dung spam hoặc quảng cáo bị cấm.",
     "SHOWCASE_RULE_PROPOSAL_NOT_FOUND": "Không tìm thấy đề xuất.",
     "SHOWCASE_RULE_PROPOSAL_ALREADY_EXISTS": "Từ/cụm từ này đã có trong danh sách hoặc đang chờ duyệt.",
-    "SHOWCASE_RULE_PROPOSAL_INVALID_PHRASE": "Hãy chọn nguyên từ/cụm từ có trong bình luận gốc và giữ đúng dấu tiếng Việt."
+    "SHOWCASE_RULE_PROPOSAL_INVALID_PHRASE": "Hãy chọn nguyên từ/cụm từ có trong bình luận gốc và giữ đúng dấu tiếng Việt.",
+    "CHAT_MESSAGE_NOT_FOUND": "Không tìm thấy tin nhắn."
   }
 }

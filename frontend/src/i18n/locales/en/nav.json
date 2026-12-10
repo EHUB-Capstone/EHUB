@@ -29,7 +29,8 @@
     "feedbackInbox": "Feedback Inbox",
     "sendFeedback": "Send feedback",
     "executionBoard": "Execution Board",
-    "evaluationGrading": "Evaluation & Grading"
+    "evaluationGrading": "Evaluation & Grading",
+    "groupChat": "Group chat"
   },
   "header": {
     "settings": "Settings",

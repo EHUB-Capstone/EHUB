@@ -104,7 +104,12 @@
       "6": "Saturday"
     },
     "classCount_one": "{{count}} class",
-    "classCount_other": "{{count}} classes"
+    "classCount_other": "{{count}} classes",
+    "reopen": "Reopen (",
+    "reopen2": "Reopen",
+    "reopenCompletedClasses": "Reopen {{length}} completed classes?",
+    "reopenedClassesBecomeActiveAndChatWritable": "Each class returns to Active and its chat groups can send messages again. Each class is revalidated for semester, subject, lecturer and schedule or room conflicts first, and one that fails stays completed.",
+    "reopenClasses": "Reopen {{length}} classes"
   },
   "mentorProfileDetail": {
     "atRisk": "At Risk",
