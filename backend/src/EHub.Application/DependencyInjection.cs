@@ -134,6 +134,7 @@ public static class DependencyInjection
         services.AddScoped<ISynchronizeSubjectCheckpointsHandler, SynchronizeSubjectCheckpointsHandler>();
         services.AddScoped<ISubjectRoadmapHandler, SubjectRoadmapHandler>();
         services.AddScoped<ISubjectRubricHandler, SubjectRubricHandler>();
+        services.AddScoped<EHub.Application.Features.Workspaces.CheckpointFeedback.TechnicalReviewTemplateHandler>();
         services.AddScoped<IStartupIndustryManagementHandler, StartupIndustryManagementHandler>();
         services.AddScoped<IMentorProfileHandler, MentorProfileHandler>();
         services.AddScoped<EHub.Application.Features.Mentoring.UploadCv.IAdminMentorCvUploadHandler,

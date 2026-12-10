@@ -11,6 +11,7 @@ import {
   writeStoredLanguage,
 } from '../src/i18n/config.ts';
 import i18n from '../src/i18n/index.ts';
+import { localizeTechnicalReview, updateTechnicalReviewField } from '../src/utils/technicalReviewLanguage.ts';
 import { lazyNamespaces, resources } from '../src/i18n/resources.ts';
 import {
   formatDate,
@@ -37,6 +38,31 @@ function withStorage<T>(initial: Record<string, string>, run: (store: Map<string
     else delete (globalThis as { localStorage?: unknown }).localStorage;
   }
 }
+
+test('technical review translates only unchanged default fields and preserves custom edits', async () => {
+  for (const language of ['en', 'vi']) {
+    i18n.addResourceBundle(language, 'checkpoint', JSON.parse(readFileSync(new URL(`../src/i18n/locales/${language}/checkpoint.json`, import.meta.url), 'utf8')), true, true);
+  }
+  const original = { key: 'mainFunction', label: 'Core features', description: 'The core user flow works and meets the chosen need.', evidence: 'Live demo' };
+  const translated = localizeTechnicalReview(original, 'vi');
+  assert.equal(translated.label, 'Chức năng chính');
+  assert.equal(translated.description, 'Luồng sử dụng cốt lõi chạy được, đáp ứng nhu cầu đã chọn.');
+  assert.equal(localizeTechnicalReview(translated, 'en').description, original.description);
+  assert.equal(localizeTechnicalReview({ ...original, description: 'Custom description' }, 'vi').description, 'Custom description');
+  assert.equal(localizeTechnicalReview({ ...original, key: 'custom' }, 'vi').label, original.label);
+  assert.equal(original.label, 'Core features');
+  const bilingual = { ...original, descriptionEn: 'Updated English', descriptionVi: 'Nội dung đã sửa', review: 'Keep feedback' };
+  assert.equal(localizeTechnicalReview(bilingual, 'en').description, 'Updated English');
+  assert.equal(localizeTechnicalReview(bilingual, 'vi').description, 'Nội dung đã sửa');
+  assert.equal(localizeTechnicalReview(bilingual, 'vi').review, 'Keep feedback');
+  assert.equal(localizeTechnicalReview({ ...bilingual, descriptionVi: '' }, 'vi').description, '');
+  const selected = { ...localizeTechnicalReview(bilingual, 'vi'), isLiteral: true };
+  const changed = updateTechnicalReviewField(selected, 'description', 'en', 'Mô tả mới');
+  assert.equal(changed.description, 'Mô tả mới');
+  assert.equal(localizeTechnicalReview(changed, 'en').description, 'Mô tả mới');
+  assert.equal(localizeTechnicalReview(changed, 'vi').description, 'Mô tả mới');
+  assert.equal(changed.descriptionEn, 'Updated English');
+});
 
 test('English is the default and the supported set is en + vi', () => {
   assert.equal(DEFAULT_LANGUAGE, 'en');

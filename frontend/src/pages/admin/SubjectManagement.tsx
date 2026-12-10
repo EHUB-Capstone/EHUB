@@ -27,6 +27,7 @@ import {
 } from '../../utils/teachingStaffDirectory';
 import { MENTOR_KIND_STYLES } from '../../utils/mentorKindStyles';
 import StartupIndustryManagement from './StartupIndustryManagement';
+import TechnicalReviewSettings from '../../components/admin/TechnicalReviewSettings';
 
 const STAFF_KIND_STYLES: Record<StaffKind, {
   label: string;
@@ -129,7 +130,7 @@ const SubjectManagement = () => {
   const { t } = useTranslation('admin');
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState<'subjects' | 'staff' | 'industries'>(
+  const [activeTab, setActiveTab] = useState<'subjects' | 'staff' | 'industries' | 'feedback'>(
     searchParams.get('tab') === 'industries' ? 'industries' : 'subjects',
   );
   const [subjects, setSubjects] = useState<SubjectDto[]>([]);
@@ -667,17 +668,17 @@ const SubjectManagement = () => {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-heading sm:text-display text-secondary tracking-tight">
-            {activeTab === 'subjects' ? t('subjectManagement.subjectSemester') : activeTab === 'industries' ? t('subjectManagement.startupIndustries') : t('subjectManagement.lecturersMentors')}
+            {activeTab === 'subjects' ? t('subjectManagement.subjectSemester') : activeTab === 'industries' ? t('subjectManagement.startupIndustries') : activeTab === 'feedback' ? t('checkpoint:feedbackReview.title') : t('subjectManagement.lecturersMentors')}
           </h1>
           <p className="mt-1 text-slate-500">
             {activeTab === 'subjects'
               ? t('subjectManagement.manageAcademicSubjectsAndTheActive')
-              : activeTab === 'industries'
+              : activeTab === 'feedback' ? t('checkpoint:feedbackReview.help') : activeTab === 'industries'
                 ? t('startupIndustryManagement.manageTheStandardizedStartupIndustriesUsed')
                 : t('subjectManagement.reviewTeachingAssignmentsForEachSemester')}
           </p>
         </div>
-        {activeTab !== 'industries' && (
+        {activeTab !== 'industries' && activeTab !== 'feedback' && (
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" icon={RefreshCw} onClick={() => void refresh()}>{t('common:actions.refresh')}</Button>
             {activeTab === 'subjects' && <Button icon={Plus} onClick={openAdd}>{t('subjectManagement.addSubject')}</Button>}
@@ -695,9 +696,10 @@ const SubjectManagement = () => {
         <button type="button" onClick={() => setActiveTab('industries')} className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${activeTab === 'industries' ? 'bg-white text-primary-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
           <Factory className="h-4 w-4" /> {t('subjectManagement.startupIndustries')}
         </button>
+        <button type="button" onClick={() => setActiveTab('feedback')} className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${activeTab === 'feedback' ? 'bg-white text-primary-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}><Edit3 className="h-4 w-4" /> {t('checkpoint:feedbackReview.title')}</button>
       </div>
 
-      {activeTab === 'industries' ? (
+      {activeTab === 'feedback' ? <TechnicalReviewSettings /> : activeTab === 'industries' ? (
         <StartupIndustryManagement embedded />
       ) : activeTab === 'subjects' ? (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">

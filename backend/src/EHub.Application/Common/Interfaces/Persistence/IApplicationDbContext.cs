@@ -52,6 +52,7 @@ public interface IApplicationDbContext
     DbSet<SubmissionLink> SubmissionLinks { get; }
     DbSet<SubmissionRequirementContent> SubmissionRequirementContents { get; }
     DbSet<SubmissionFeedback> SubmissionFeedbacks { get; }
+    DbSet<TechnicalReviewTemplate> TechnicalReviewTemplates { get; }
     DbSet<SubmissionFileSummary> SubmissionFileSummaries { get; }
     DbSet<CheckpointReviewMarker> CheckpointReviewMarkers { get; }
     DbSet<CheckpointSummaryFeedback> CheckpointSummaryFeedbacks { get; }

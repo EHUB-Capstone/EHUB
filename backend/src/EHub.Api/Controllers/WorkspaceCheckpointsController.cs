@@ -27,6 +27,17 @@ public sealed class WorkspaceCheckpointsController(
     ICurrentUserService currentUser,
     ILogger<WorkspaceCheckpointsController> logger) : ControllerBase
 {
+    [HttpGet("technical-review-template")]
+    public async Task<IActionResult> GetTechnicalReviewTemplate([FromServices] TechnicalReviewTemplateHandler handler, CancellationToken cancellationToken)
+        => Ok(ApiResponse<TechnicalReviewTemplateResponse>.SuccessResponse(await handler.GetAsync(cancellationToken), "Template retrieved."));
+
+    [HttpPut("technical-review-template")]
+    [Authorize(Policy = SystemPolicies.AdminOnly)]
+    public async Task<IActionResult> SaveTechnicalReviewTemplate([FromBody] SaveTechnicalReviewTemplateRequest request, [FromServices] TechnicalReviewTemplateHandler handler, CancellationToken cancellationToken)
+    {
+        var result = await handler.SaveAsync(request, cancellationToken);
+        return result.IsSuccess ? Ok(ApiResponse<TechnicalReviewTemplateResponse>.SuccessResponse(result.Value, "Template saved.")) : ToErrorResponse(result.Error);
+    }
     [HttpGet("teams/{teamId:guid}")]
     public async Task<IActionResult> GetOverview(
         Guid teamId,

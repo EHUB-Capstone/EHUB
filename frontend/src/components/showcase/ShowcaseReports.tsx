@@ -3,6 +3,7 @@ import { AuthContext } from '../../context/AuthContext';
 import ShowcaseRuleProposalForm from './ShowcaseRuleProposalForm';
 import ShowcaseReportSnapshot from './ShowcaseReportSnapshot';
 import ShowcaseRuleProposals from './ShowcaseRuleProposals';
+import ShowcaseModerationRules from './ShowcaseModerationRules';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Trash2 } from 'lucide-react';
@@ -16,19 +17,26 @@ import ErrorState from '../ui/ErrorState';
 import LoadingSkeleton from '../ui/LoadingSkeleton';
 import { showcaseApi } from '../../api/showcaseApi';
 import { parseApiError } from '../../utils/apiError';
+import { canManageShowcaseViolations } from '../../utils/showcaseModeration';
 import type { ShowcaseReportDto, ShowcaseReportStatus } from '../../types/showcase';
 import { useTranslation } from 'react-i18next';
 import i18n from '../../i18n';
 import { formatDateTime as fmtDateTime } from '../../i18n/format';
 
 const STATUSES: ShowcaseReportStatus[] = ['Open', 'Dismissed', 'ActionTaken'];
+export type ShowcaseReportsView = 'content' | 'violations';
 const STATUS_COPY: Record<ShowcaseReportStatus, string> = {
   get Open() { return i18n.t('showcase:showcaseReports.status.Open'); },
   get Dismissed() { return i18n.t('showcase:showcaseReports.status.Dismissed'); },
   get ActionTaken() { return i18n.t('showcase:showcaseReports.status.ActionTaken'); },
 };
 
-export default function ShowcaseReports() {
+interface ShowcaseReportsProps {
+  view: ShowcaseReportsView;
+  onViewChange: (view: ShowcaseReportsView) => void;
+}
+
+export default function ShowcaseReports({ view, onViewChange }: ShowcaseReportsProps) {
   const { t } = useTranslation('showcase');
   const { user } = useContext(AuthContext);
   const queryClient = useQueryClient();
@@ -76,10 +84,47 @@ export default function ShowcaseReports() {
   const isComment = target?.report.commentId !== null;
   const isPendingShowcase = target?.report.showcaseStatus === 'PendingReview' && !target.report.commentId;
   const isHistory = status !== 'Open';
+  const canManageViolations = canManageShowcaseViolations(user?.role);
 
   return (
     <section aria-label={t('showcaseReports.contentReports')}>
-      {user?.role === 'ADMIN' && <><ShowcaseRuleProposals /><div className="mb-5"><Link className="inline-flex min-h-9 items-center font-semibold text-primary-700 hover:underline" to="/admin/violation-management">{t('violationManagement.title')}</Link></div></>}
+      {canManageViolations && <div className="mb-5 border-l-2 border-slate-300 pl-4 sm:ml-4 sm:pl-5">
+        <div className="flex flex-wrap gap-x-5 border-b border-slate-200" role="tablist" aria-label={t('showcaseReports.moderationWorkspace')}>
+        <button
+          id="showcase-content-reports-tab"
+          type="button"
+          role="tab"
+          aria-selected={view === 'content'}
+          aria-controls="showcase-content-reports-panel"
+          onClick={() => onViewChange('content')}
+          className={`min-h-10 border-b-2 px-1 text-body-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 ${view === 'content' ? 'border-primary-600 font-semibold text-primary-700' : 'border-transparent text-slate-600 hover:text-secondary'}`}
+        >
+          {t('showcaseReports.contentReports')}
+        </button>
+        <button
+          id="showcase-violation-management-tab"
+          type="button"
+          role="tab"
+          aria-selected={view === 'violations'}
+          aria-controls="showcase-violation-management-panel"
+          onClick={() => onViewChange('violations')}
+          className={`min-h-10 border-b-2 px-1 text-body-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 ${view === 'violations' ? 'border-primary-600 font-semibold text-primary-700' : 'border-transparent text-slate-600 hover:text-secondary'}`}
+        >
+          {t('violationManagement.title')}
+        </button>
+        </div>
+      </div>}
+
+      {view === 'violations' && canManageViolations && <div id="showcase-violation-management-panel" role="tabpanel" aria-labelledby="showcase-violation-management-tab">
+        <div className="mb-5">
+          <h2 className="text-subheading text-secondary">{t('violationManagement.title')}</h2>
+          <p className="mt-1 text-body-sm text-slate-600">{t('violationManagement.subtitle')}</p>
+        </div>
+        <ShowcaseRuleProposals />
+        <ShowcaseModerationRules standalone />
+      </div>}
+
+      {(view === 'content' || !canManageViolations) && <div id="showcase-content-reports-panel" role={canManageViolations ? 'tabpanel' : undefined} aria-labelledby={canManageViolations ? 'showcase-content-reports-tab' : undefined}>
       <Card hover={false} className="mb-5 overflow-hidden">
         <div className="flex flex-col gap-4 border-b border-slate-200 px-5 py-5 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
           <div>
@@ -146,6 +191,7 @@ export default function ShowcaseReports() {
       <ConfirmDialog isOpen={deleteAllOpen} onClose={() => { if (!removeAll.isPending) setDeleteAllOpen(false); }} onConfirm={() => { if (isHistory) removeAll.mutate(status); }}
         title={t('showcaseReports.deleteAllReports2', { v1: STATUS_COPY[status].toLowerCase() })} description={t('showcaseReports.thisPermanentlyRemovesTheHistoryCurrently')}
         confirmText={t('showcaseReports.deleteAll')} confirmVariant="danger" isSubmitting={removeAll.isPending} />
+      </div>}
     </section>
   );
 }

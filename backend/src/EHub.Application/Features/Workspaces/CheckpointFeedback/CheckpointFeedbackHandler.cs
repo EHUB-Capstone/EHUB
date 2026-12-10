@@ -7,6 +7,7 @@ using EHub.Shared.Constants;
 using EHub.Shared.Errors;
 using EHub.Shared.Results;
 using ClosedXML.Excel;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 
 namespace EHub.Application.Features.Workspaces.CheckpointFeedback;
@@ -140,7 +141,26 @@ public sealed class CheckpointFeedbackHandler(IApplicationDbContext context, ICh
         sheet.Cell(5, 1).Value = "Giảng viên Review"; sheet.Cell(5, 2).Value = feedback.Creator?.FullName ?? "";
         sheet.Cell(7, 1).Value = "Tiêu chí"; sheet.Cell(7, 2).Value = "Nội dung đánh giá"; sheet.Cell(7, 3).Value = "Minh chứng"; sheet.Cell(7, 4).Value = "Nhận xét/Lỗi cần sửa";
         sheet.Range(7, 1, 7, 4).Style.Font.SetBold(); sheet.Range(7, 1, 7, 4).Style.Fill.BackgroundColor = XLColor.FromHtml("#FFF2CC");
-        var rowIndex = 8; foreach (var row in rows) { var labelAndEvidence = row[0].Split(" (", 2); var criterion = labelAndEvidence[0].Trim(); sheet.Cell(rowIndex, 1).Value = criterion; sheet.Cell(rowIndex, 2).Value = AssessmentFor(criterion); sheet.Cell(rowIndex, 3).Value = labelAndEvidence.Length > 1 ? labelAndEvidence[1].TrimEnd(')') : string.Empty; sheet.Cell(rowIndex++, 4).Value = row[1]; }
+        var rowIndex = 8;
+        if (feedback.Content.StartsWith("TECHNICAL REVIEW\nJSON:", StringComparison.Ordinal))
+        {
+            try
+            {
+                using var snapshot = JsonDocument.Parse(feedback.Content["TECHNICAL REVIEW\nJSON:".Length..]);
+                var root = snapshot.RootElement;
+                sheet.Cell(4, 2).Value = root.GetProperty("reviewedAt").GetString() ?? "";
+                foreach (var item in root.GetProperty("rows").EnumerateArray())
+                {
+                    sheet.Cell(rowIndex, 1).Value = item.GetProperty("label").GetString() ?? "";
+                    sheet.Cell(rowIndex, 2).Value = item.GetProperty("description").GetString() ?? "";
+                    sheet.Cell(rowIndex, 3).Value = item.GetProperty("evidence").GetString() ?? "";
+                    sheet.Cell(rowIndex++, 4).Value = item.GetProperty("review").GetString() ?? "";
+                }
+            }
+            catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException)
+            { return Result.Failure<(byte[], string, string)>(ErrorCodes.WorkspaceValidationError, "The technical review format is invalid."); }
+        }
+        else foreach (var row in rows) { var labelAndEvidence = row[0].Split(" (", 2); var criterion = labelAndEvidence[0].Trim(); sheet.Cell(rowIndex, 1).Value = criterion; sheet.Cell(rowIndex, 2).Value = AssessmentFor(criterion); sheet.Cell(rowIndex, 3).Value = labelAndEvidence.Length > 1 ? labelAndEvidence[1].TrimEnd(')') : string.Empty; sheet.Cell(rowIndex++, 4).Value = row[1]; }
         sheet.Range(7, 1, Math.Max(7, rowIndex - 1), 4).Style.Border.OutsideBorder = XLBorderStyleValues.Thin; sheet.Range(7, 1, Math.Max(7, rowIndex - 1), 4).Style.Border.InsideBorder = XLBorderStyleValues.Thin; sheet.Columns().AdjustToContents(); sheet.Column(2).Width = 45; sheet.Column(4).Width = 55; sheet.Range(1, 1, rowIndex, 4).Style.Alignment.WrapText = true;
         using var stream = new MemoryStream(); workbook.SaveAs(stream);
         var fileName = $"{Safe(feedback.Creator?.FullName ?? "Giang_vien")}_{Safe(team.Class.Course.Code)}_{Safe(team.TeamName)}_Danh_gia_khoi_nghiep_{Safe(team.Class.Semester.Code)}.xlsx";
@@ -149,9 +169,9 @@ public sealed class CheckpointFeedbackHandler(IApplicationDbContext context, ICh
     private static string Safe(string value) => string.Concat(value.Select(character => Path.GetInvalidFileNameChars().Contains(character) ? '_' : character));
     private static string AssessmentFor(string criterion) => criterion switch
     {
-        "Core functionality" or "Chức năng chính" => "Luồng sử dụng cốt lõi chạy được, đáp ứng nhu cầu đã chọn.",
-        "Interface and user experience" or "Giao diện và trải nghiệm" => "Dễ hiểu, dễ thao tác, hiển thị phù hợp trên điện thoại.",
-        "Technology and architecture" or "Công nghệ và cấu trúc" => "Công nghệ phù hợp, nhóm giải thích được cách hệ thống hoạt động.",
+        "Core features" or "Core functionality" or "Chức năng chính" => "Luồng sử dụng cốt lõi chạy được, đáp ứng nhu cầu đã chọn.",
+        "Interface and experience" or "Interface and user experience" or "Giao diện và trải nghiệm" => "Dễ hiểu, dễ thao tác, hiển thị phù hợp trên điện thoại.",
+        "Technology and structure" or "Technology and architecture" or "Công nghệ và cấu trúc" => "Công nghệ phù hợp, nhóm giải thích được cách hệ thống hoạt động.",
         "Data and basic security" or "Dữ liệu và bảo mật cơ bản" => "Kiểm tra dữ liệu nhập, phân quyền phù hợp, bảo vệ mật khẩu và API key.",
         "Testing and improvement" or "Kiểm thử và cải tiến" => "Có kiểm thử chức năng chính, ghi nhận lỗi và kiểm tra lại sau sửa.",
         _ => string.Empty

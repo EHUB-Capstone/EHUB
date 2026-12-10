@@ -32,11 +32,12 @@ export default function ShowcaseRuleProposals() {
   return <Card hover={false} className="mb-5">
     <h2 className="text-subheading text-secondary">{t('ruleProposals.queueTitle')}</h2>
     <p className="mt-2 text-body-sm text-slate-600">{t('ruleProposals.reviewHelp')}</p>
-    <label className="mt-4 block text-body-sm font-semibold text-secondary">{t('autoModeration.status')}
-      <select value={status} onChange={event => { setStatus(event.target.value as ShowcaseRuleProposalStatus); setPage(1); }} className="mt-2 rounded-lg border border-slate-300 bg-white p-2 text-body font-normal text-secondary">
+    <div className="mt-4 flex flex-wrap items-center gap-3">
+      <label htmlFor="showcase-rule-proposal-status" className="text-body-sm font-semibold text-secondary">{t('autoModeration.status')}</label>
+      <select id="showcase-rule-proposal-status" value={status} onChange={event => { setStatus(event.target.value as ShowcaseRuleProposalStatus); setPage(1); }} className="min-w-40 rounded-lg border border-slate-300 bg-white p-2 text-body font-normal text-secondary">
         {(['Pending', 'Approved', 'Rejected'] as const).map(item => <option key={item} value={item}>{t(`reportAudit.proposalStatuses.${item}`)}</option>)}
       </select>
-    </label>
+    </div>
     {proposals.isPending && <p role="status" className="mt-4">{t('autoModeration.loading')}</p>}
     {proposals.isError && <div role="alert" className="mt-4"><p>{t('ruleProposals.loadFailed')}</p><Button size="sm" variant="outline" onClick={() => { void proposals.refetch(); }}>{t('showcaseComments.retry')}</Button></div>}
     {proposals.isSuccess && <>
