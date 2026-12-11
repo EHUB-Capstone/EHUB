@@ -143,6 +143,13 @@
     "confirmCancel": "Are you sure you want to cancel {{title}}?"
   },
   "mentoringSessionsPage": {
+    "sessionTabs": "Session list",
+    "upcomingTab": "Upcoming",
+    "historyTab": "History",
+    "noUpcomingSessions": "No upcoming sessions.",
+    "noHistorySessions": "No past sessions yet.",
+    "loadMore": "Load more",
+    "showingOfTotal": "Showing {{shown}} of {{total}}",
     "chooseATeamTitleAndValid": "Choose a team, title, and valid start/end times.",
     "sessionUpdated": "Session updated.",
     "sessionScheduled": "Session scheduled.",

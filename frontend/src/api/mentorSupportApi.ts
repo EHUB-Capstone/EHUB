@@ -1,5 +1,5 @@
 import axiosClient from './axiosClient';
-import type { MentorProfile, MentorProfileDraft, SaveAdminMentorProfile, MentorRecommendation, MentoringActionItem, MentoringFeedback, MentoringSession, SaveMentoringSession, MentorCvMatchResponse } from '../types/mentoring';
+import type { MentorProfile, MentorProfileDraft, SaveAdminMentorProfile, MentorRecommendation, MentoringActionItem, MentoringFeedback, MentoringSession, MentoringSessionPage, MentoringSessionQuery, SaveMentoringSession, MentorCvMatchResponse } from '../types/mentoring';
 
 interface Envelope<T> { data: T }
 const data = <T>(value: Envelope<T>): T => value.data;
@@ -40,8 +40,8 @@ export const mentorSupportApi = {
   getDirectory: async (signal?: AbortSignal): Promise<MentorProfile[]> => data(await axiosClient.get('/mentoring/directory', { signal })),
   getRecommendations: async (teamId: string, signal?: AbortSignal): Promise<MentorRecommendation[]> =>
     data(await axiosClient.get(`/mentoring/teams/${teamId}/recommendations`, { timeout: 200_000, signal })),
-  getSessions: async (teamId?: string): Promise<MentoringSession[]> =>
-    data(await axiosClient.get('/mentoring/sessions', { params: teamId ? { teamId } : {} })),
+  getSessions: async (query: MentoringSessionQuery = {}, signal?: AbortSignal): Promise<MentoringSessionPage> =>
+    data(await axiosClient.get('/mentoring/sessions', { params: { ...query, teamId: query.teamId || undefined }, signal })),
   createSession: async (session: SaveMentoringSession): Promise<MentoringSession> =>
     data(await axiosClient.post('/mentoring/sessions', session)),
   updateSession: async (id: string, session: SaveMentoringSession): Promise<MentoringSession> =>

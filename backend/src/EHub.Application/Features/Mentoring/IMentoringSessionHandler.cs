@@ -1,3 +1,4 @@
+using EHub.Contracts.Common;
 using EHub.Contracts.Mentoring;
 using EHub.Shared.Results;
 
@@ -5,7 +6,7 @@ namespace EHub.Application.Features.Mentoring;
 
 public interface IMentoringSessionHandler
 {
-    Task<Result<IReadOnlyCollection<MentoringSessionResponse>>> ListAsync(Guid? teamId, Guid userId, string role, CancellationToken ct);
+    Task<Result<PagedResponse<MentoringSessionResponse>>> ListAsync(ListMentoringSessionsRequest request, Guid userId, string role, CancellationToken ct);
     Task<Result<MentoringSessionResponse>> CreateAsync(SaveMentoringSessionRequest request, Guid userId, string role, CancellationToken ct);
     Task<Result<MentoringSessionResponse>> UpdateAsync(Guid id, SaveMentoringSessionRequest request, Guid userId, string role, CancellationToken ct);
     Task<Result<MentoringSessionResponse>> CompleteAsync(Guid id, SaveMentoringNotesRequest request, Guid userId, string role, CancellationToken ct);

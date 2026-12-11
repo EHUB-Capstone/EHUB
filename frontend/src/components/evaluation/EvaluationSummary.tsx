@@ -5,6 +5,7 @@ import RubricScoringForm from './RubricScoringForm';
 import CommentThread from './CommentThread';
 import PerformanceLevelBadge from './PerformanceLevelBadge';
 import { useTranslation } from 'react-i18next';
+import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { formatDate as fmtDate } from '../../i18n/format';
 
 /**
@@ -27,6 +28,7 @@ const EvaluationSummary = ({
   onSubmit
 }) => {
   const { t } = useTranslation('evaluation');
+  const { confirm, confirmDialog } = useConfirmDialog();
   const [editMode, setEditMode] = useState(false);
   const shouldHideSensitiveScores = isMentor || (currentUserRole || '').toUpperCase() === 'STUDENT' || (currentUserRole || '').toUpperCase() === 'USER';
   const [formData, setFormData] = useState({
@@ -51,7 +53,7 @@ const EvaluationSummary = ({
   };
 
   const handleSubmit = async () => {
-    if (window.confirm(t('evaluationSummary.areYouSureYouWantTo'))) {
+    if (await confirm({ description: t('evaluationSummary.areYouSureYouWantTo'), confirmText: t('common:actions.submit'), variant: 'primary' })) {
       await onSubmit?.({
         ...formData,
         rubricScores: rubricScores,
@@ -217,6 +219,7 @@ const EvaluationSummary = ({
           </div>
         </div>
       )}
+    {confirmDialog}
     </div>
   );
 };

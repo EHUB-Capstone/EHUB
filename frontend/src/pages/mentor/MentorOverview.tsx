@@ -8,6 +8,10 @@ import { parseApiError } from '../../utils/apiError';
 import Card from '../../components/ui/Card';
 import { useTranslation } from 'react-i18next';
 import { formatDateTime as fmtDateTime } from '../../i18n/format';
+import type { MentoringSessionQuery } from '../../types/mentoring';
+
+// The overview only lists what is coming up, so it never needs the full history.
+const UPCOMING_QUERY: MentoringSessionQuery = { scope: 'upcoming', pageSize: 50 };
 
 interface TeamOverview { id: string; teamName: string; projectName?: string }
 
@@ -21,25 +25,25 @@ export default function MentorOverview() {
   const load = async (retry = false) => {
     if (retry) { setLoading(true); setError(''); }
     try {
-      const [mentor, rawTeams, meetings] = await Promise.all([mentorSupportApi.getProfile(), teamApi.getAll({}), mentorSupportApi.getSessions()]);
+      const [mentor, rawTeams, meetings] = await Promise.all([mentorSupportApi.getProfile(), teamApi.getAll({}), mentorSupportApi.getSessions(UPCOMING_QUERY)]);
       const list = unwrapApiData<unknown>(rawTeams);
       setProfile(mentor);
       setTeams(Array.isArray(list) ? list.map((item: Record<string, unknown>) => ({ id: String(item.id),
         teamName: String(item.teamName ?? 'Team'), projectName: typeof item.projectName === 'string' ? item.projectName : undefined })) : []);
-      setSessions(meetings);
+      setSessions(meetings.items);
     } catch (cause) { setError(parseApiError(cause, t('mentorOverview.couldNotLoadMentorOverview')).message); }
     finally { setLoading(false); }
   };
   useEffect(() => {
     let active = true;
-    Promise.all([mentorSupportApi.getProfile(), teamApi.getAll({}), mentorSupportApi.getSessions()])
+    Promise.all([mentorSupportApi.getProfile(), teamApi.getAll({}), mentorSupportApi.getSessions(UPCOMING_QUERY)])
       .then(([mentor, rawTeams, meetings]) => {
         if (!active) return;
         const list = unwrapApiData<unknown>(rawTeams);
         setProfile(mentor);
         setTeams(Array.isArray(list) ? list.map((item: Record<string, unknown>) => ({ id: String(item.id),
           teamName: String(item.teamName ?? 'Team'), projectName: typeof item.projectName === 'string' ? item.projectName : undefined })) : []);
-        setSessions(meetings);
+        setSessions(meetings.items);
       }).catch(cause => { if (active) setError(parseApiError(cause, t('mentorOverview.couldNotLoadMentorOverview')).message); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };

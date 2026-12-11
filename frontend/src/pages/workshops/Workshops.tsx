@@ -12,9 +12,11 @@ import WorkshopAttendanceManager from '../../components/workspace/WorkshopAttend
 import LoadingSkeleton from '../../components/ui/LoadingSkeleton';
 import { matchesSearchQuery } from '../../utils/searchText';
 import { useTranslation } from 'react-i18next';
+import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 
 const Workshops = () => {
   const { t } = useTranslation('community');
+  const { confirm, confirmDialog } = useConfirmDialog();
   const { user } = useAuth();
   const [workshops, setWorkshops] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -67,7 +69,7 @@ const Workshops = () => {
   }, []);
 
   const handleDelete = async (id) => {
-    if (!window.confirm(t('workshops.areYouSureYouWantTo'))) return;
+    if (!await confirm({ description: t('workshops.areYouSureYouWantTo') })) return;
     try {
       await workshopApi.delete(id);
       toast.success(t('workshops.eventDeletedSuccessfully'));
@@ -234,6 +236,7 @@ const Workshops = () => {
         }}
         workshop={selectedWorkshop}
       />
+    {confirmDialog}
     </div>
   );
 };

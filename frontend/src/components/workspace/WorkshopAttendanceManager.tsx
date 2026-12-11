@@ -5,10 +5,12 @@ import toast from 'react-hot-toast';
 import { workshopApi } from '../../api/workshopApi';
 import { useAuth } from '../../hooks/useAuth';
 import { useTranslation } from 'react-i18next';
+import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { formatDateTime as fmtDateTime } from '../../i18n/format';
 
 export default function WorkshopAttendanceManager({ isOpen, onClose, workshop }) {
   const { t } = useTranslation('workspace');
+  const { confirm, confirmDialog } = useConfirmDialog();
   const { user } = useAuth();
   const [classes, setClasses] = useState([]);
   const [selectedClassId, setSelectedClassId] = useState('');
@@ -151,7 +153,7 @@ export default function WorkshopAttendanceManager({ isOpen, onClose, workshop })
     const checkedInCount = students.filter(s => s.status === 'CHECKED_IN').length;
     if (checkedInCount === 0) return;
 
-    if (!window.confirm(t('workshopAttendanceManager.areYouSureYouWantTo', { checkedInCount }))) return;
+    if (!await confirm({ description: t('workshopAttendanceManager.areYouSureYouWantTo', { checkedInCount }), variant: 'primary' })) return;
 
     setVerifyingAll(true);
     try {
@@ -743,6 +745,7 @@ export default function WorkshopAttendanceManager({ isOpen, onClose, workshop })
           </div>
         </div>
       )}
+    {confirmDialog}
     </div>
   );
 }

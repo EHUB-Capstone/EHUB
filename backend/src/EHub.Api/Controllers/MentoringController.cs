@@ -101,8 +101,8 @@ public sealed class MentoringController(ICurrentUserService currentUser, IMentor
         Respond(await profiles.RecommendAsync(teamId, UserId, Role, ct));
 
     [HttpGet("sessions")]
-    public async Task<IActionResult> GetSessions([FromQuery] Guid? teamId, CancellationToken ct) =>
-        Respond(await sessions.ListAsync(teamId, UserId, Role, ct));
+    public async Task<IActionResult> GetSessions([FromQuery] ListMentoringSessionsRequest request, CancellationToken ct) =>
+        Respond(await sessions.ListAsync(request, UserId, Role, ct));
 
     [HttpPost("sessions")]
     public async Task<IActionResult> CreateSession([FromBody] SaveMentoringSessionRequest request, CancellationToken ct) =>

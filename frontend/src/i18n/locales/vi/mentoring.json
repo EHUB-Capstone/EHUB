@@ -143,6 +143,13 @@
     "confirmCancel": "Bạn có chắc muốn hủy {{title}}?"
   },
   "mentoringSessionsPage": {
+    "sessionTabs": "Danh sách buổi cố vấn",
+    "upcomingTab": "Sắp tới",
+    "historyTab": "Lịch sử",
+    "noUpcomingSessions": "Chưa có buổi cố vấn sắp tới.",
+    "noHistorySessions": "Chưa có buổi cố vấn nào đã diễn ra.",
+    "loadMore": "Tải thêm",
+    "showingOfTotal": "Đang hiển thị {{shown}} / {{total}}",
     "chooseATeamTitleAndValid": "Hãy chọn nhóm, tiêu đề và giờ bắt đầu/kết thúc hợp lệ.",
     "sessionUpdated": "Đã cập nhật buổi cố vấn.",
     "sessionScheduled": "Đã lên lịch buổi cố vấn.",

@@ -298,7 +298,41 @@ test('mentor history mock counts completed past sessions, keeps notes private, a
   resetMockState();
   await axiosClient.post('/auth/login', { email: 'khoa.mentor@ehub.local', password: 'Mock123!' });
   assert.deepEqual((await axiosClient.get('/mentoring/profile')).data.history, emptyHistory);
-  assert.deepEqual((await axiosClient.get('/mentoring/sessions')).data, []);
+  assert.deepEqual((await axiosClient.get('/mentoring/sessions')).data.items, []);
+});
+
+test('mentoring sessions mock splits upcoming from history, pages the list, and rejects bad paging', async () => {
+  resetMockState();
+  await axiosClient.post('/auth/login', { email: 'khoa.mentor@ehub.local', password: 'Mock123!' });
+  const state = getMockState();
+  const team = state.teams.find(item => item.currentMentorAssignment?.mentor.userId === state.sessionUserId);
+  assert.ok(team?.currentMentorAssignment);
+  const now = Date.now();
+  const hour = 3600000;
+  const create = async (title: string, offset: number) => (await axiosClient.post('/mentoring/sessions', {
+    teamId: team.id, mentorAssignmentId: team.currentMentorAssignment?.assignmentId, title, description: '',
+    startAt: new Date(now + offset).toISOString(), endAt: new Date(now + offset + hour).toISOString(), location: '', meetingUrl: '',
+  })).data;
+  await create('past-a', -5 * 24 * hour);
+  const cancelled = await create('past-cancelled', 3 * 24 * hour);
+  await axiosClient.post(`/mentoring/sessions/${cancelled.id}/cancel`);
+  await create('next', 24 * hour);
+  await create('later', 48 * hour);
+  await create('latest', 72 * hour);
+
+  const titles = async (params: Record<string, unknown>) =>
+    (await axiosClient.get('/mentoring/sessions', { params })).data.items.map((item: { title: string }) => item.title);
+  assert.deepEqual(await titles({ scope: 'upcoming' }), ['next', 'later', 'latest']);
+  assert.deepEqual(await titles({ scope: 'history' }), ['past-cancelled', 'past-a']);
+  const firstPage = (await axiosClient.get('/mentoring/sessions', { params: { scope: 'upcoming', pageIndex: 1, pageSize: 2 } })).data;
+  assert.deepEqual(firstPage.items.map((item: { title: string }) => item.title), ['next', 'later']);
+  assert.equal(firstPage.totalItems, 3);
+  assert.equal(firstPage.totalPages, 2);
+  assert.deepEqual(await titles({ scope: 'upcoming', pageIndex: 2, pageSize: 2 }), ['latest']);
+  assert.deepEqual(await titles({ scope: 'upcoming', pageIndex: 3, pageSize: 2 }), []);
+
+  for (const params of [{ scope: 'weekly' }, { pageIndex: 0 }, { pageSize: 0 }, { pageSize: 51 }])
+    await assert.rejects(axiosClient.get('/mentoring/sessions', { params }), (error: { response?: { status?: number } }) => error.response?.status === 400);
 });
 
 test('student cannot open the mentor directory mock', async () => {

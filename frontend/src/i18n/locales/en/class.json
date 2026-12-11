@@ -822,6 +822,9 @@
     "failedToUpdateTeam": "Failed to update team."
   },
   "verifyMajorModal": {
+    "correctionReasonTitle": "Correct major",
+    "correctionReasonPrompt": "Enter the reason for this major correction.",
+    "correctionReasonDefault": "Corrected after major verification review",
     "profileWillChange": "Profile will change",
     "classMatches": "Class matches",
     "willChange": "Will change",

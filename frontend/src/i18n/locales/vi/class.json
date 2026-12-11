@@ -800,6 +800,9 @@
     "failedToUpdateTeam": "Không thể cập nhật nhóm."
   },
   "verifyMajorModal": {
+    "correctionReasonTitle": "Sửa ngành",
+    "correctionReasonPrompt": "Nhập lý do sửa ngành này.",
+    "correctionReasonDefault": "Đã sửa sau khi rà soát xác minh ngành",
     "profileWillChange": "Hồ sơ sẽ thay đổi",
     "classMatches": "Khớp với lớp",
     "willChange": "Sẽ thay đổi",

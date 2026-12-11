@@ -42,6 +42,7 @@ import type { ClassCompletionPreview } from '../../types/classes';
 import type { StudentAssignmentMode } from '../../types/studentAssignment';
 import { subscribeProjectDirectionRealtime } from '../../api/projectDirectionRealtime';
 import { useTranslation } from 'react-i18next';
+import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { formatDateTime as fmtDateTime } from '../../i18n/format';
 
 const mapRosterStudents = (rawStudents, currentClassId, proposals = []) => {
@@ -110,6 +111,7 @@ function ClassActionButton({ icon: Icon, tone = 'neutral', loading = false, chil
 
 export default function ClassDetail() {
   const { t: tr } = useTranslation('class');
+  const { confirm: confirmAction, confirmDialog } = useConfirmDialog();
   const { slug: id } = useParams();
   const navigate  = useNavigate();
   const { user }  = useContext(AuthContext);
@@ -496,9 +498,9 @@ export default function ClassDetail() {
 
   const handleSynchronizeMajors = async () => {
     const mismatchCount = safeStudents.filter(student => student.hasMajorMismatch).length;
-    if (mismatchCount === 0 || !window.confirm(
-      tr('classDetail.synchronizeRegisteredMajorsConfirm', { count: mismatchCount }),
-    )) return;
+    if (mismatchCount === 0 || !await confirmAction({
+      description: tr('classDetail.synchronizeRegisteredMajorsConfirm', { count: mismatchCount }), variant: 'primary',
+    })) return;
 
     setSynchronizingMajors(true);
     try {
@@ -1349,6 +1351,7 @@ export default function ClassDetail() {
         onReasonChange={setLifecycleReason}
         reasonRequired
       />}
+    {confirmDialog}
     </div>
   );
 }

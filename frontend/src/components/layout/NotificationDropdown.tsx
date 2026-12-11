@@ -129,6 +129,7 @@ const NotificationDropdown = () => {
     switch (type) {
       case 'WORKSHOP':
       case 'SEMINAR':
+      case 'MentoringSessionScheduled':
       case 'DeadlineReminder':
       case 'DEADLINE_REMINDER':
       case 'DeadlineOverdue':

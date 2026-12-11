@@ -5,10 +5,12 @@ import { UploadCloud, FileText, Download, Trash2, Loader2, Calendar } from 'luci
 import toast from 'react-hot-toast';
 import { workspaceApi } from '../../api/workspaceApi';
 import { useTranslation } from 'react-i18next';
+import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { formatDate as fmtDate } from '../../i18n/format';
 
 export default function PitchDeckUpload({ teamId, latestDeck, pitchDecks, isEditable, onRefresh }) {
   const { t } = useTranslation('workspace');
+  const { confirm, confirmDialog } = useConfirmDialog();
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef(null);
 
@@ -64,7 +66,7 @@ export default function PitchDeckUpload({ teamId, latestDeck, pitchDecks, isEdit
   };
 
   const handleDelete = async (deckId) => {
-    if (!window.confirm(t('pitchDeckUpload.areYouSureYouWantTo'))) return;
+    if (!await confirm({ description: t('pitchDeckUpload.areYouSureYouWantTo') })) return;
     try {
       await workspaceApi.deletePitchDeck(deckId);
       toast.success(t('pitchDeckUpload.pitchDeckArchivedSuccessfully'));
@@ -208,6 +210,7 @@ export default function PitchDeckUpload({ teamId, latestDeck, pitchDecks, isEdit
           </div>
         </div>
       )}
+    {confirmDialog}
     </div>
   );
 }

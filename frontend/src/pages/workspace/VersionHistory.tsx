@@ -7,6 +7,7 @@ import { workspaceApi } from '../../api/workspaceApi';
 import Modal from '../../components/ui/Modal';
 import Button from '../../components/ui/Button';
 import { useTranslation } from 'react-i18next';
+import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { formatDate as fmtDate, formatDateTime as fmtDateTime } from '../../i18n/format';
 
 // Zero-dependency pure JS Word-level LCS Diffing Component
@@ -89,6 +90,7 @@ function DiffText({ oldText = '', newText = '' }) {
 
 export default function VersionHistory({ proposalId, versions, isEditable, onRefresh }) {
   const { t } = useTranslation('workspace');
+  const { confirm, confirmDialog } = useConfirmDialog();
   const [selectedVer, setSelectedVer] = useState(null);
   const [restoring, setRestoring] = useState(false);
   const [compareMode, setCompareMode] = useState(false);
@@ -102,7 +104,7 @@ export default function VersionHistory({ proposalId, versions, isEditable, onRef
 
   const handleRestore = async (versionId, versionNumber) => {
     if (!proposalId) return;
-    if (!window.confirm(t('versionHistory.areYouSureYouWantTo', { versionNumber }))) return;
+    if (!await confirm({ description: t('versionHistory.areYouSureYouWantTo', { versionNumber }), variant: 'primary' })) return;
     setRestoring(true);
     try {
       await workspaceApi.restoreProposalVersion(proposalId, versionId);
@@ -313,6 +315,7 @@ export default function VersionHistory({ proposalId, versions, isEditable, onRef
           </div>
         )}
       </Modal>
+    {confirmDialog}
     </div>
   );
 }
