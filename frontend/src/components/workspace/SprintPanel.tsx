@@ -21,9 +21,11 @@ import KanbanBoard from './KanbanBoard';
 import TaskModal from './TaskModal';
 import MilestoneModal from './MilestoneModal';
 import { useTranslation } from 'react-i18next';
+import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 
 export default function SprintPanel({ teamId, members = [], isEditable = false }) {
   const { t } = useTranslation('workspace');
+  const { confirm, confirmDialog } = useConfirmDialog();
   const { user } = useAuth();
 
   // ── Data state ───────────────────────────────────────────
@@ -102,7 +104,7 @@ export default function SprintPanel({ teamId, members = [], isEditable = false }
 
   const handleDeleteMilestone = async (milestoneId) => {
     if (!milestoneId) return;
-    if (!window.confirm(t('sprintPanel.areYouSureYouWantTo'))) return;
+    if (!await confirm({ description: t('sprintPanel.areYouSureYouWantTo') })) return;
     try {
       setActionLoading(true);
       await deleteMilestone(milestoneId);
@@ -148,7 +150,7 @@ export default function SprintPanel({ teamId, members = [], isEditable = false }
 
   const handleDeleteTask = async (taskId) => {
     if (!taskId) return;
-    if (!window.confirm(t('sprintPanel.areYouSureYouWantTo2'))) return;
+    if (!await confirm({ description: t('sprintPanel.areYouSureYouWantTo2') })) return;
     try {
       setActionLoading(true);
       await deleteTask(taskId);
@@ -283,6 +285,7 @@ export default function SprintPanel({ teamId, members = [], isEditable = false }
           loading={actionLoading}
         />
       )}
+    {confirmDialog}
     </div>
   );
 }

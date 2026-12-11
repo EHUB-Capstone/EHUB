@@ -4,10 +4,12 @@ import { getSessionsByTeam, createSession, updateSession, deleteSession, cancelS
 import { useAuth } from '../../hooks/useAuth';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
+import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { formatDate as fmtDate } from '../../i18n/format';
 
 export default function MentoringPanel({ teamId, isReadOnly = false }) {
   const { t } = useTranslation('workspace');
+  const { confirm, confirmDialog } = useConfirmDialog();
   const { user } = useAuth();
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -88,11 +90,11 @@ export default function MentoringPanel({ teamId, isReadOnly = false }) {
 
   const handleDelete = async (id) => {
     const isAdmin = user?.role === 'ADMIN';
-    const confirmMessage = isAdmin
-      ? 'Are you sure you want to delete this session?'
-      : 'Are you sure you want to cancel this session?';
-
-    if (!window.confirm(confirmMessage)) return;
+    const accepted = await confirm(isAdmin
+      ? { description: t('mentoringPanel.confirmDeleteSession') }
+      : { title: t('common:dialog.cancelSession'), description: t('mentoringPanel.confirmCancelSession'),
+          confirmText: t('common:dialog.cancelSession'), cancelText: t('common:dialog.keepSession') });
+    if (!accepted) return;
     try {
       if (isAdmin) {
         await deleteSession(id);
@@ -256,6 +258,7 @@ export default function MentoringPanel({ teamId, isReadOnly = false }) {
           </div>
         </div>
       )}
+    {confirmDialog}
     </div>
   );
 }

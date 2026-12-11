@@ -434,6 +434,8 @@
     "unknownSemester": "Học kỳ không xác định"
   },
   "mentoringPanel": {
+    "confirmDeleteSession": "Bạn có chắc muốn xóa buổi cố vấn này? Hành động này không thể hoàn tác.",
+    "confirmCancelSession": "Bạn có chắc muốn hủy buổi cố vấn này?",
     "failedToLoadMentoringSessions": "Không thể tải các buổi cố vấn",
     "sessionUpdated": "Đã cập nhật buổi cố vấn",
     "sessionCreated": "Đã tạo buổi cố vấn",

@@ -59,6 +59,9 @@
     "unexpectedError": "Đã xảy ra lỗi không mong muốn. Vui lòng tải lại trang hoặc quay về trang chủ."
   },
   "dialog": {
+    "confirmTitle": "Vui lòng xác nhận",
+    "cancelSession": "Hủy buổi",
+    "keepSession": "Giữ lại buổi",
     "closeModal": "Đóng hộp thoại",
     "reason": "Lý do",
     "reasonPlaceholder": "Nhập lý do rõ ràng để lưu vết kiểm toán",

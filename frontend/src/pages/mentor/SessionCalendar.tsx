@@ -4,10 +4,12 @@ import { getSessionsByTeam, cancelSession } from '../../api/mentoringApi';
 import ScheduleSessionModal from './ScheduleSessionModal';
 import SessionNoteForm from './SessionNoteForm';
 import { useTranslation } from 'react-i18next';
+import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { formatDate as fmtDate } from '../../i18n/format';
 
 const SessionCalendar = ({ teamId }) => {
   const { t } = useTranslation('mentoring');
+  const { confirm, confirmDialog } = useConfirmDialog();
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -41,7 +43,8 @@ const SessionCalendar = ({ teamId }) => {
   };
 
   const handleCancelSession = async (sessionId) => {
-    if (!window.confirm(t('sessionCalendar.areYouSureYouWantTo'))) return;
+    if (!await confirm({ title: t('common:dialog.cancelSession'), description: t('sessionCalendar.areYouSureYouWantTo'),
+      confirmText: t('common:dialog.cancelSession'), cancelText: t('common:dialog.keepSession') })) return;
 
     try {
       await cancelSession(sessionId);
@@ -274,6 +277,7 @@ const SessionCalendar = ({ teamId }) => {
           </div>
         </div>
       )}
+    {confirmDialog}
     </div>
   );
 };

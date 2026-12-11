@@ -10,9 +10,11 @@ import { useAuth } from '../../hooks/useAuth';
 import Button from '../../components/ui/Button';
 import ProposalPreview from './ProposalPreview';
 import { useTranslation } from 'react-i18next';
+import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 
 export default function ProposalEditor() {
   const { t } = useTranslation('workspace');
+  const { confirm, confirmDialog } = useConfirmDialog();
   const { teamId } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -171,7 +173,7 @@ export default function ProposalEditor() {
       return;
     }
 
-    if (!window.confirm(t('proposalEditor.areYouSureYouWantTo'))) return;
+    if (!await confirm({ description: t('proposalEditor.areYouSureYouWantTo'), confirmText: t('common:actions.submit'), variant: 'primary' })) return;
 
     setSubmitting(true);
     try {
@@ -319,6 +321,7 @@ export default function ProposalEditor() {
         </div>
       </form>
 
+    {confirmDialog}
     </div>
   );
 }

@@ -435,6 +435,8 @@
     "unknownSemester": "Unknown semester"
   },
   "mentoringPanel": {
+    "confirmDeleteSession": "Are you sure you want to delete this session? This action cannot be undone.",
+    "confirmCancelSession": "Are you sure you want to cancel this session?",
     "failedToLoadMentoringSessions": "Failed to load mentoring sessions",
     "sessionUpdated": "Session updated",
     "sessionCreated": "Session created",

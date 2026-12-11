@@ -59,6 +59,9 @@
     "unexpectedError": "An unexpected error occurred. Please try refreshing the page or go back to the homepage."
   },
   "dialog": {
+    "confirmTitle": "Please confirm",
+    "cancelSession": "Cancel session",
+    "keepSession": "Keep session",
     "closeModal": "Close modal",
     "reason": "Reason",
     "reasonPlaceholder": "Enter a clear reason for the audit trail",

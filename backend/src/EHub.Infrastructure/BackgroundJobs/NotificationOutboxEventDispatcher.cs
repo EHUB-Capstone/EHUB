@@ -4,6 +4,7 @@ using System.Text.Json;
 using EHub.Application.Common.Interfaces.Services;
 using EHub.Application.Common.Models.Identity;
 using EHub.Application.Features.Checkpoints.LecturerManagement;
+using EHub.Application.Features.Mentoring;
 using EHub.Domain.Entities;
 using EHub.Domain.Enums;
 using EHub.Infrastructure.Persistence;
@@ -370,6 +371,10 @@ internal sealed class NotificationOutboxEventDispatcher : IOutboxEventDispatcher
             case "Team.MentorChanged.v1":
                 await AddMentorChangedNotificationsAsync(message, data, cancellationToken);
                 break;
+            case MentoringSessionEvents.Changed:
+                (realtimeNotificationRecipients, realtimeNotificationTeamId) =
+                    await AddMentoringSessionNotificationsAsync(message, data, cancellationToken);
+                break;
             case "Showcase.Notification.v1":
                 await AddShowcaseNotificationsAsync(message, data, cancellationToken);
                 break;
@@ -503,6 +508,59 @@ internal sealed class NotificationOutboxEventDispatcher : IOutboxEventDispatcher
         {
             await AddAsync(message, recipient, NotificationType.SystemAnnouncement, title, body, cancellationToken);
         }
+    }
+
+    // Tells the students of the session's team and the mentor assigned to it about a change to the session.
+    // The person who made the change is not told about their own action. Recipients are resolved from the
+    // database, and AddAsync de-duplicates per event, so a retried outbox message creates no duplicates.
+    private async Task<(IReadOnlyCollection<Guid> Recipients, Guid? TeamId)> AddMentoringSessionNotificationsAsync(
+        OutboxMessage message, JsonElement data, CancellationToken cancellationToken)
+    {
+        var teamId = ReadGuid(data, "teamId");
+        var action = ReadString(data, "action");
+        if (!teamId.HasValue || !data.TryGetProperty("startAtUtc", out var startValue) ||
+            !startValue.TryGetDateTime(out var start) || !data.TryGetProperty("endAtUtc", out var endValue) ||
+            !endValue.TryGetDateTime(out var end))
+            return ([], null);
+
+        var teamName = await _context.Teams.AsNoTracking().Where(item => item.Id == teamId.Value)
+            .Select(item => item.TeamName).SingleOrDefaultAsync(cancellationToken);
+        if (teamName is null) return ([], null);
+
+        var students = await _context.TeamMembers.AsNoTracking().Where(item => item.TeamId == teamId.Value &&
+            item.CountsTowardActiveTeam && item.ClassStudent.EnrollmentStatus == EnrollmentStatus.Active &&
+            item.ClassStudent.Student.UserId.HasValue && item.ClassStudent.Student.User != null &&
+            item.ClassStudent.Student.User.Status == UserStatus.Active)
+            .Select(item => item.ClassStudent.Student.UserId!.Value).Distinct().ToArrayAsync(cancellationToken);
+        var recipients = students.ToList();
+        var mentorUserId = ReadGuid(data, "mentorUserId");
+        if (mentorUserId.HasValue && !recipients.Contains(mentorUserId.Value) &&
+            await _context.Users.AsNoTracking().AnyAsync(item => item.Id == mentorUserId.Value &&
+                item.Status == UserStatus.Active, cancellationToken))
+            recipients.Add(mentorUserId.Value);
+        var actorUserId = ReadGuid(data, "actorUserId");
+        recipients = recipients.Where(item => item != actorUserId).ToList();
+
+        var title = ReadString(data, "title");
+        var when = $"{start:dd/MM/yyyy HH:mm} – {end:HH:mm} UTC";
+        var (heading, body) = action switch
+        {
+            MentoringSessionEvents.Scheduled => ("Mentoring session scheduled",
+                $"\"{title}\" for team {teamName} is scheduled on {when}."),
+            MentoringSessionEvents.Updated => ("Mentoring session updated",
+                $"\"{title}\" for team {teamName} was updated. It is now on {when}."),
+            MentoringSessionEvents.Cancelled => ("Mentoring session cancelled",
+                $"\"{title}\" for team {teamName} on {when} was cancelled."),
+            MentoringSessionEvents.Completed => ("Mentoring session completed",
+                $"\"{title}\" for team {teamName} was completed. Open the session to read the notes."),
+            _ => (string.Empty, string.Empty)
+        };
+        if (heading.Length == 0) return ([], null);
+
+        foreach (var recipient in recipients)
+            await AddAsync(message, recipient, NotificationType.MentoringSessionScheduled, heading, body,
+                cancellationToken, "/sessions");
+        return (recipients, teamId);
     }
 
     private async Task AddCheckpointOverdueNotificationsAsync(OutboxMessage message, JsonElement data, CancellationToken cancellationToken)

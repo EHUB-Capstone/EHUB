@@ -12,6 +12,7 @@ import type { TeamMajorWarning } from '../../types/teamManagement';
 import { matchesSearchQuery } from '../../utils/searchText';
 import { useTranslation } from 'react-i18next';
 import i18n from '../../i18n';
+import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 
 const downloadTemplate = async () => {
   const response = await classApi.getMajorVerificationTemplate();
@@ -99,6 +100,7 @@ const majorDiffers = (before, after) =>
 // ─── Main Component ────────────────────────────────────────────────────────────
 export default function VerifyMajorModal({ classId, onClose, onUpdated }) {
   const { t: tr } = useTranslation('class');
+  const { promptReason, confirmDialog } = useConfirmDialog();
   const inputRef           = useRef(null);
   const [file, setFile]    = useState(null);
   const [loading, setLoading] = useState(false);
@@ -187,7 +189,13 @@ export default function VerifyMajorModal({ classId, onClose, onUpdated }) {
   };
 
   const handleCorrect = useCallback(async (studentId, newMajor) => {
-    const reason = window.prompt('Enter the reason for this major correction:', 'Corrected after major verification review');
+    const reason = await promptReason({
+      title: tr('verifyMajorModal.correctionReasonTitle'),
+      description: tr('verifyMajorModal.correctionReasonPrompt'),
+      defaultReason: tr('verifyMajorModal.correctionReasonDefault'),
+      confirmText: tr('common:actions.confirm'),
+      variant: 'primary',
+    });
     if (!reason) return;
     setSavingId(studentId);
     try {
@@ -201,7 +209,7 @@ export default function VerifyMajorModal({ classId, onClose, onUpdated }) {
     } finally {
       setSavingId(null);
     }
-  }, [classId, onUpdated]);
+  }, [classId, onUpdated, promptReason, tr]);
 
   // ── Render rows for active tab ──
   const activeRows = report ? (report[activeTab] || []) : [];
@@ -464,6 +472,7 @@ export default function VerifyMajorModal({ classId, onClose, onUpdated }) {
       cancelText={tr('common:actions.cancel')}
       confirmVariant="primary"
     />
+    {confirmDialog}
     </>
   );
 }
