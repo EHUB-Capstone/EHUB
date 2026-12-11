@@ -163,7 +163,7 @@ public sealed class CheckpointFeedbackHandler(IApplicationDbContext context, ICh
         else foreach (var row in rows) { var labelAndEvidence = row[0].Split(" (", 2); var criterion = labelAndEvidence[0].Trim(); sheet.Cell(rowIndex, 1).Value = criterion; sheet.Cell(rowIndex, 2).Value = AssessmentFor(criterion); sheet.Cell(rowIndex, 3).Value = labelAndEvidence.Length > 1 ? labelAndEvidence[1].TrimEnd(')') : string.Empty; sheet.Cell(rowIndex++, 4).Value = row[1]; }
         sheet.Range(7, 1, Math.Max(7, rowIndex - 1), 4).Style.Border.OutsideBorder = XLBorderStyleValues.Thin; sheet.Range(7, 1, Math.Max(7, rowIndex - 1), 4).Style.Border.InsideBorder = XLBorderStyleValues.Thin; sheet.Columns().AdjustToContents(); sheet.Column(2).Width = 45; sheet.Column(4).Width = 55; sheet.Range(1, 1, rowIndex, 4).Style.Alignment.WrapText = true;
         using var stream = new MemoryStream(); workbook.SaveAs(stream);
-        var fileName = $"{Safe(feedback.Creator?.FullName ?? "Giang_vien")}_{Safe(team.Class.Course.Code)}_{Safe(team.TeamName)}_Danh_gia_khoi_nghiep_{Safe(team.Class.Semester.Code)}.xlsx";
+        var fileName = $"{Safe(feedback.Creator?.FullName ?? "Giang_vien")}_{Safe(team.Class.Course.Code)}_{Safe(team.TeamName)}_Review Startup_{Safe(team.Class.Semester.Code)}.xlsx";
         return Result.Success((stream.ToArray(), ExcelContentType, fileName));
     }
     private static string Safe(string value) => string.Concat(value.Select(character => Path.GetInvalidFileNameChars().Contains(character) ? '_' : character));
