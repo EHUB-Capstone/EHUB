@@ -69,7 +69,13 @@ function AuthorLine({ author, date }: { author: TeamFeedbackAuthor; date: string
 
 function ThreadItem({ thread }: { thread: TeamFeedbackThread }) {
   const { t } = useTranslation('workspace');
-  const content = thread.isTechnicalReview ? thread.content.replace(/^TECHNICAL REVIEW\n/, '') : thread.content;
+  let content = thread.isTechnicalReview ? thread.content.replace(/^TECHNICAL REVIEW\n/, '') : thread.content;
+  if (thread.isTechnicalReview && content.startsWith('JSON:')) {
+    try {
+      const snapshot: { rows: Array<{ label: string; description: string; evidence: string; review: string }> } = JSON.parse(content.slice(5));
+      content = snapshot.rows.map(row => `${row.label}\n${row.description}\n${row.evidence}\n${row.review}`).join('\n\n');
+    } catch { content = ''; }
+  }
   return (
     <li>
       <Card tone="inset" hover={false} padding="p-4" className="space-y-2">

@@ -118,6 +118,8 @@ export const checkpointApi = {
     ),
 
   // Post a new comment or a reply (parentFeedbackId optional)
+  getTechnicalReviewTemplate: () => axiosClient.get('/workspace/checkpoints/technical-review-template'),
+  saveTechnicalReviewTemplate: (payload) => axiosClient.put('/workspace/checkpoints/technical-review-template', payload),
   addFeedback: (teamId, checkpointNumber, payload) =>
     axiosClient.post(
       `/workspace/checkpoints/teams/${teamId}/checkpoints/${checkpointNumber}/feedback`,

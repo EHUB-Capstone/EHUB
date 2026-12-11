@@ -8601,6 +8601,31 @@ namespace EHub.Infrastructure.Persistence.Migrations
                     b.ToTable("team_proposal_members", (string)null);
                 });
 
+            modelBuilder.Entity("EHub.Domain.Entities.TechnicalReviewTemplate", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CriteriaJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("criteria_json");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("technical_review_templates", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_technical_review_template_singleton", "id = 1");
+                        });
+                });
+
             modelBuilder.Entity("EHub.Domain.Entities.TemporaryMentorAssignment", b =>
                 {
                     b.Property<Guid>("Id")

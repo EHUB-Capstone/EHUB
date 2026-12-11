@@ -11,6 +11,7 @@ import AutoSizeTextarea from '../../ui/AutoSizeTextarea';
 import { useTranslation } from 'react-i18next';
 import i18n from '../../../i18n';
 import { formatDate as fmtDate, formatDateTime as fmtDateTime } from '../../../i18n/format';
+import { localizeTechnicalReview } from '../../../utils/technicalReviewLanguage';
 
 // Enter sends through the form's own submit handler, so the empty/duplicate checks stay in one place.
 const submitForm = (event) => event.currentTarget.form?.requestSubmit();
@@ -34,25 +35,43 @@ function FeedbackModeSwitch({ value, onChange }) {
 function TechnicalReviewForm({ teamId, checkpointNumber, onPosted, initiallyCollapsed = false }) {
   const { t } = useTranslation('checkpoint');
   const { user } = useAuth();
-  const [reviews, setReviews] = useState(() => Object.fromEntries(TECHNICAL_REVIEW_CRITERIA.map(({ key }) => [key, ''])));
+  const [criteria, setCriteria] = useState([]);
+  const [templateVersion, setTemplateVersion] = useState(null);
+  const [loadError, setLoadError] = useState(false);
+  const [reviews, setReviews] = useState({});
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setLoadError(false);
+    checkpointApi.getTechnicalReviewTemplate().then((response) => {
+      if (!active) return;
+      const items = response.data.criteria.map((item) => ({ ...localizeTechnicalReview(item, i18n.resolvedLanguage ?? i18n.language), isLiteral: true }));
+      setTemplateVersion(response.data.version);
+      setCriteria(items);
+      setReviews(Object.fromEntries(items.map(({ key }) => [key, ''])));
+    }).catch(() => { if (active) setLoadError(true); });
+    return () => { active = false; };
+  }, [loadAttempt]);
   const [sending, setSending] = useState(false);
   const [expanded, setExpanded] = useState(!initiallyCollapsed);
-  const hasValidReviews = Object.values(reviews).every((value) => value.trim().length >= 3);
+  const hasValidReviews = criteria.length > 0 && criteria.every(({ key }) => reviews[key]?.trim().length >= 3);
 
   const submitTechnicalReview = async (event) => {
     event.preventDefault();
     if (!hasValidReviews || sending) return;
-    const reviewedAt = fmtDate(new Date());
-    const rows = TECHNICAL_REVIEW_CRITERIA
-      .map(({ key, label, evidence }) => `• ${label} (${evidence}): ${reviews[key].trim()}`)
-      .join('\n');
-    const comment = `TECHNICAL REVIEW\nNgày review: ${reviewedAt}\nGiảng viên review: ${user?.name || 'Mentor IT'}\n\n${rows}`;
-
     setSending(true);
     try {
+      const latest = await checkpointApi.getTechnicalReviewTemplate();
+      if (latest.data.version !== templateVersion) {
+        toast.error(t('feedbackReview.changed'));
+        return;
+      }
+      const reviewedAt = fmtDate(new Date());
+      const rows = criteria.map((item) => ({ ...item, review: reviews[item.key].trim() }));
+      const comment = `TECHNICAL REVIEW\nJSON:${JSON.stringify({ reviewedAt, reviewer: user?.name || 'Mentor IT', rows })}`;
       const res = await checkpointApi.addFeedback(teamId, checkpointNumber, { comment });
       toast.success(t('feedbackThread.daGuiDanhGiaKyThuat'));
-      setReviews(Object.fromEntries(TECHNICAL_REVIEW_CRITERIA.map(({ key }) => [key, ''])));
+      setReviews(Object.fromEntries(criteria.map(({ key }) => [key, ''])));
       onPosted?.(res?.data);
       setExpanded(false);
     } catch (err) {
@@ -77,11 +96,12 @@ function TechnicalReviewForm({ teamId, checkpointNumber, onPosted, initiallyColl
         <span className="inline-flex items-center gap-1 text-caption font-medium text-slate-600"><Calendar className="h-3.5 w-3.5" /> {fmtDate(new Date())} {expanded ? <ChevronUp className="ml-1 h-4 w-4" /> : <ChevronDown className="ml-1 h-4 w-4" />}</span>
       </button>
       {expanded && <><div className="divide-y divide-slate-100">
-        {TECHNICAL_REVIEW_CRITERIA.map(({ key, label, evidence, description }) => (
+        {loadError && <button type="button" onClick={() => setLoadAttempt((value) => value + 1)} className="p-4 text-body-sm text-danger-dark">{t('showcase:showcaseComments.retry')}</button>}
+        {criteria.map(({ key, label, evidence, description }) => (
           <div key={key} className="grid gap-2 px-4 py-3 md:grid-cols-[minmax(0,1fr)_minmax(220px,1.1fr)] md:gap-5">
             <div>
               <p className="text-body-sm font-semibold text-slate-800">{label}</p>
-              <p className="mt-0.5 text-caption leading-5 text-slate-500">{description}</p>
+              <p className="mt-0.5 whitespace-pre-wrap break-words text-caption leading-5 text-slate-500">{description}</p>
               <p className="mt-1 text-caption font-medium text-primary-700">{t('feedbackThread.minhChung', { evidence })}</p>
             </div>
             <label className="block">
@@ -157,6 +177,12 @@ const roleLabel = (role) =>
 function TechnicalReviewDisplay({ content }) {
   const { t } = useTranslation('checkpoint');
   if (!content?.startsWith('TECHNICAL REVIEW\n')) return <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-wrap break-words">{content}</p>;
+  if (content.startsWith('TECHNICAL REVIEW\nJSON:')) {
+    try {
+      const snapshot = JSON.parse(content.slice('TECHNICAL REVIEW\nJSON:'.length));
+      return <div className="divide-y divide-slate-100 rounded-lg border border-primary-100 bg-white">{snapshot.rows.map((row) => <div key={row.key} className="grid gap-2 p-3 sm:grid-cols-2"><div><p className="font-semibold text-secondary">{row.label}</p><p className="whitespace-pre-wrap break-words text-caption text-slate-600">{row.description}</p><p className="text-caption text-primary-700">{t('feedbackThread.minhChung', { evidence: row.evidence })}</p></div><p className="whitespace-pre-wrap break-words text-body-sm text-slate-600">{row.review}</p></div>)}</div>;
+    } catch { return <p className="whitespace-pre-wrap break-words">{content}</p>; }
+  }
   const lines = content.split('\n');
   const metadata = lines.slice(1, 3);
   const overallNote = lines[3]?.replace(/^Overall note:\s*/, '').trim();
@@ -174,11 +200,12 @@ function TechnicalReviewDisplay({ content }) {
 
 function TechnicalReviewEditor({ feedback, teamId, checkpointNumber, onSaved, onCancel }) {
   const { t } = useTranslation('checkpoint');
+  const snapshot = (() => { try { return feedback.comment.startsWith('TECHNICAL REVIEW\nJSON:') ? JSON.parse(feedback.comment.slice('TECHNICAL REVIEW\nJSON:'.length)) : null; } catch { return null; } })();
   const lines = feedback.comment.split('\n');
   const contentStart = lines.findIndex((line, index) => index >= 3 && line === '');
   const headerLines = lines.slice(0, contentStart === -1 ? 3 : contentStart);
-  const metadata = headerLines.slice(1);
-  const parsedRows = lines.slice(contentStart === -1 ? 4 : contentStart + 1).reduce((items, line) => {
+  const metadata = snapshot ? [snapshot.reviewedAt, snapshot.reviewer].filter(Boolean) : headerLines.slice(1);
+  const parsedRows = snapshot?.rows ?? lines.slice(contentStart === -1 ? 4 : contentStart + 1).reduce((items, line) => {
     const match = line.match(/^• (.+?) \((.+?)\): ([\s\S]*)$/);
     if (match) items.push({ label: match[1], evidence: match[2], review: match[3] });
     else if (items.length) items.at(-1).review += `\n${line}`;
@@ -190,7 +217,7 @@ function TechnicalReviewEditor({ feedback, teamId, checkpointNumber, onSaved, on
     event.preventDefault();
     if (saving || parsedRows.some((row) => !reviews[row.label]?.trim())) return;
     const rows = parsedRows.map((row) => `• ${row.label} (${row.evidence}): ${reviews[row.label].trim()}`).join('\n');
-    const comment = `${headerLines.join('\n')}\n\n${rows}`;
+    const comment = snapshot ? `TECHNICAL REVIEW\nJSON:${JSON.stringify({ ...snapshot, rows: parsedRows.map((row) => ({ ...row, review: reviews[row.label].trim() })) })}` : `${headerLines.join('\n')}\n\n${rows}`;
     setSaving(true);
     try {
       const response = await checkpointApi.updateFeedback(teamId, checkpointNumber, feedback._id, { comment });
@@ -205,7 +232,7 @@ function TechnicalReviewEditor({ feedback, teamId, checkpointNumber, onSaved, on
 
   return <form onSubmit={save} className="overflow-hidden rounded-lg border border-primary-100 bg-white">
     <div className="border-b border-primary-100 bg-primary-50 px-3 py-2"><p className="text-caption font-bold text-primary-700">{t('feedbackThread.danhGiaKyThuat')}</p><p className="text-caption text-slate-600">{metadata.join(' · ')}</p></div>
-    <div className="divide-y divide-slate-100">{parsedRows.map((row) => { const criterion = TECHNICAL_REVIEW_CRITERIA.find((item) => item.label === row.label); return <div key={row.label} className="grid gap-2 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] sm:gap-4"><div><p className="text-caption font-semibold text-slate-800">{row.label}</p><p className="mt-0.5 text-caption leading-5 text-slate-500"><span className="font-semibold text-slate-600">{t('feedbackThread.noiDungDanhGia')}</span> {criterion?.description || '—'}</p><p className="mt-1 text-caption text-primary-700">{t('feedbackThread.minhChung', { evidence: row.evidence })}</p></div><textarea value={reviews[row.label] || ''} onChange={(event) => setReviews((current) => ({ ...current, [row.label]: event.target.value }))} minLength={3} required rows={3} aria-label={t('feedbackThread.nhanXetCho', { label: row.label })} className="w-full resize-y rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-caption leading-5 text-slate-700 outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary-100" /></div>; })}</div>
+    <div className="divide-y divide-slate-100">{parsedRows.map((row) => { const criterion = TECHNICAL_REVIEW_CRITERIA.find((item) => item.label === row.label); return <div key={row.label} className="grid gap-2 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] sm:gap-4"><div><p className="text-caption font-semibold text-slate-800">{row.label}</p><p className="mt-0.5 text-caption leading-5 text-slate-500"><span className="font-semibold text-slate-600">{t('feedbackThread.noiDungDanhGia')}</span> {row.description || criterion?.description || '—'}</p><p className="mt-1 text-caption text-primary-700">{t('feedbackThread.minhChung', { evidence: row.evidence })}</p></div><textarea value={reviews[row.label] || ''} onChange={(event) => setReviews((current) => ({ ...current, [row.label]: event.target.value }))} minLength={3} required rows={3} aria-label={t('feedbackThread.nhanXetCho', { label: row.label })} className="w-full resize-y rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-caption leading-5 text-slate-700 outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary-100" /></div>; })}</div>
     <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50 px-3 py-2"><button type="button" onClick={onCancel} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-caption font-semibold text-slate-700 hover:bg-slate-50">{t('feedbackThread.huy')}</button><button type="submit" disabled={saving} className="rounded-lg bg-primary px-3 py-1.5 text-caption font-semibold text-white hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50">{saving ? t('feedbackThread.dangLuu') : t('feedbackThread.luuThayDoi')}</button></div>
   </form>;
 }

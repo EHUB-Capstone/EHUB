@@ -12,7 +12,7 @@ import PageHeader from '../../components/ui/PageHeader';
 import ShowcaseModerationActions from '../../components/showcase/ShowcaseModerationActions';
 import ShowcaseFeaturedToggle from '../../components/showcase/ShowcaseFeaturedToggle';
 import ShowcaseStatusBadge from '../../components/showcase/ShowcaseStatusBadge';
-import ShowcaseReports from '../../components/showcase/ShowcaseReports';
+import ShowcaseReports, { type ShowcaseReportsView } from '../../components/showcase/ShowcaseReports';
 import { showcaseApi } from '../../api/showcaseApi';
 import { parseApiError } from '../../utils/apiError';
 import { SHOWCASE_STATUS_META, stageLabel } from '../../utils/showcase';
@@ -39,6 +39,7 @@ export default function ShowcaseModeration() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [status, setStatus] = useState<ModerationTab>(searchParams.get('tab') === 'reports' ? 'Reports' : 'PendingReview');
   const [page, setPage] = useState(1);
+  const reportsView: ShowcaseReportsView = searchParams.get('section') === 'violations' ? 'violations' : 'content';
 
   const queue = useQuery({
     queryKey: ['showcase', 'moderation', status, page],
@@ -53,6 +54,10 @@ export default function ShowcaseModeration() {
     setPage(1);
     if (next === 'Reports') setSearchParams({ tab: 'reports' });
     else setSearchParams({});
+  };
+
+  const changeReportsView = (next: ShowcaseReportsView) => {
+    setSearchParams(next === 'violations' ? { tab: 'reports', section: 'violations' } : { tab: 'reports' });
   };
 
   const afterDecision = () => {
@@ -91,7 +96,7 @@ export default function ShowcaseModeration() {
         ))}
       </div>
 
-      {status === 'Reports' && <ShowcaseReports />}
+      {status === 'Reports' && <ShowcaseReports view={reportsView} onViewChange={changeReportsView} />}
 
       {status !== 'Reports' && queue.isPending && (
         <div className="space-y-4" role="status" aria-label={t('showcaseModeration.loadingShowcasePages')}>

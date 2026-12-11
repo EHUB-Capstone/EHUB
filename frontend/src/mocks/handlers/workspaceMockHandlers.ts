@@ -615,6 +615,28 @@ export function registerStorageMockHandlers(mock: MockAdapter): void {
 }
 
 export function registerWorkspaceMockHandlers(mock: MockAdapter): void {
+  let reviewTemplate: { criteria: Array<{ key: string; label: string; description: string; evidence: string; isLiteral?: boolean; labelEn?: string | null; labelVi?: string | null; descriptionEn?: string | null; descriptionVi?: string | null; evidenceEn?: string | null; evidenceVi?: string | null }>; version: number | null } = { criteria: [
+    { key: 'mainFunction', label: 'Core features', description: 'The core user flow works and meets the chosen need.', evidence: 'Live demo' },
+    { key: 'interface', label: 'Interface and experience', description: 'Easy to understand and use, displays well on phones.', evidence: 'Try it on a computer or a phone' },
+    { key: 'technology', label: 'Technology and structure', description: 'Suitable technology; the team can explain how the system works.', evidence: 'Simple diagram, source code' },
+    { key: 'security', label: 'Data and basic security', description: 'Input validation, proper authorization, password and API key protection.', evidence: 'Demo of data handling and access control' },
+    { key: 'testing', label: 'Testing and improvement', description: 'Core features are tested, bugs are recorded and rechecked after fixing.', evidence: 'Test checklist, bug list' },
+  ], version: null as number | null };
+  mock.onGet('/workspace/checkpoints/technical-review-template').reply(() => {
+    const state = getMockState();
+    if (!state.users.some(item => item.id === state.sessionUserId)) return failure(401, 'UNAUTHORIZED', 'Authentication is required.');
+    return ok(reviewTemplate, 'Template retrieved.');
+  });
+  mock.onPut('/workspace/checkpoints/technical-review-template').reply(config => {
+    const state = getMockState();
+    const user = state.users.find(item => item.id === state.sessionUserId);
+    if (!user) return failure(401, 'UNAUTHORIZED', 'Authentication is required.');
+    if (user.role !== 'ADMIN') return failure(403, 'WORKSPACE_ACCESS_DENIED', 'Administrator access is required.');
+    const body = JSON.parse(config.data) as typeof reviewTemplate;
+    if (body.version !== reviewTemplate.version || !Array.isArray(body.criteria) || body.criteria.length < 1 || body.criteria.length > 50 || body.criteria.some(item => !/^[A-Za-z][A-Za-z0-9_-]{0,99}$/.test(item.key) || !item.label?.trim() || item.label.length > 200 || !item.description?.trim() || item.description.length > 1000 || !item.evidence?.trim() || item.evidence.length > 1000 || (item.labelEn?.length ?? 0) > 200 || (item.labelVi?.length ?? 0) > 200 || (item.descriptionEn?.length ?? 0) > 1000 || (item.descriptionVi?.length ?? 0) > 1000 || (item.evidenceEn?.length ?? 0) > 1000 || (item.evidenceVi?.length ?? 0) > 1000) || new Set(body.criteria.map(item => item.key.toLowerCase())).size !== body.criteria.length || new Set(body.criteria.map(item => item.label.trim().toLowerCase())).size !== body.criteria.length) return failure(400, 'WORKSPACE_VALIDATION_ERROR', 'Invalid or stale template.');
+    reviewTemplate = { criteria: body.criteria.map(item => ({ key: item.key.trim(), isLiteral: true, label: item.label.trim(), description: item.description.trim(), evidence: item.evidence.trim(), labelEn: item.labelEn?.trim() || null, labelVi: item.labelVi?.trim() || null, descriptionEn: item.descriptionEn?.trim() || null, descriptionVi: item.descriptionVi?.trim() || null, evidenceEn: item.evidenceEn?.trim() || null, evidenceVi: item.evidenceVi?.trim() || null })), version: (reviewTemplate.version ?? 0) + 1 };
+    return ok(reviewTemplate, 'Template saved.');
+  });
   mock.onGet(/^\/workspace\/checkpoints\/classes\/[^/]+\/students\/[^/]+\/previous-scores$/).reply((config) => {
     const [, classId, studentId] = config.url!.match(/^\/workspace\/checkpoints\/classes\/([^/]+)\/students\/([^/]+)\/previous-scores$/)!;
     const state = getMockState();
