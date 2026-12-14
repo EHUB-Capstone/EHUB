@@ -1,0 +1,101 @@
+# Stack CHỈ dùng để đo hiệu năng trên máy local, tách hẳn khỏi môi trường dev (project, volume và database riêng).
+# Mô phỏng docker-compose.production.yml: backend bản Release, ASPNETCORE_ENVIRONMENT=Production.
+# Khởi động bằng performance/up.ps1 (script sinh PERF_JWT_SECRET ngẫu nhiên cho mỗi lần chạy).
+# Không cần và không đọc file .env của repo. Mọi giá trị dưới đây là giả, không dùng được ở nơi khác.
+name: ehub-perf
+
+# Cả ba container dùng chung đúng 4 CPU logic để tổng CPU gần với VPS.
+x-cpus: &cpus
+  cpuset: "0-3"
+
+services:
+  postgres:
+    <<: *cpus
+    image: ehub-perf-postgres:18-alpine
+    build:
+      context: ../docker/postgres-pgvector
+    environment:
+      POSTGRES_DB: ehub_perf
+      POSTGRES_USER: perf
+      POSTGRES_PASSWORD: perf-local-only
+    volumes:
+      - ehub_perf_data:/var/lib/postgresql
+    mem_limit: 2560m
+    memswap_limit: 2560m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U perf -d ehub_perf"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    <<: *cpus
+    image: ehub-perf-backend:local
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=ehub_perf;Username=perf;Password=perf-local-only;Maximum Pool Size=50
+      Jwt__Issuer: EHub.Api.Perf
+      Jwt__Audience: EHub.Web.Perf
+      Jwt__Secret: ${PERF_JWT_SECRET:-}
+      Jwt__AccessTokenExpirationMinutes: "30"
+      Jwt__RefreshTokenExpirationDays: "7"
+      Google__ClientId: perf-local-client-id
+      Cors__AllowedOrigins__0: http://localhost:3000
+      Frontend__BaseUrl: https://perf.invalid
+      ReverseProxy__Enabled: "true"
+      RegistrationOtp__HashKey: perf-local-only-placeholder-not-a-real-key
+      # Production bắt buộc Smtp. Host ".invalid" không bao giờ phân giải được nên không email nào đi ra ngoài.
+      Email__Provider: Smtp
+      Email__FromEmail: noreply@perf.invalid
+      Email__SmtpHost: smtp.perf.invalid
+      Email__Username: unused
+      Email__Password: unused
+      Summarization__Provider: Disabled
+      # Production bắt buộc có cấu hình lưu trữ. Đây là giá trị giả, và extra_hosts bên dưới chặn mọi lệnh gọi ra ngoài.
+      Cloudinary__CloudName: perf-local-invalid
+      Cloudinary__ApiKey: unused
+      Cloudinary__ApiSecret: unused
+      R2__AccountId: perf-local-invalid
+      R2__AccessKeyId: unused
+      R2__SecretAccessKey: unused
+      R2__BucketName: unused
+      # Gợi ý mentor (Gemini) cũng bắt buộc cấu hình ở Production. Khóa giả, host bị chặn bên dưới.
+      Mentoring__Gemini__ApiKey: unused-placeholder
+      Mentoring__Gemini__DataTransferEnabled: "true"
+      # Để lấy token cho khoảng 50 tài khoản giả trong một lần (mặc định 10 lần / 5 phút / IP).
+      AuthRateLimiting__Login__PermitLimit: "200"
+    extra_hosts:
+      - "api.cloudinary.com:127.0.0.1"
+      - "res.cloudinary.com:127.0.0.1"
+      - "perf-local-invalid.r2.cloudflarestorage.com:127.0.0.1"
+      - "generativelanguage.googleapis.com:127.0.0.1"
+    ports:
+      - "127.0.0.1:5226:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 4g
+    memswap_limit: 4g
+    init: true
+
+  frontend:
+    <<: *cpus
+    image: ehub-perf-frontend:local
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_ENABLE_API_MOCKS: "false"
+        VITE_ENABLE_REALTIME: "false"
+    ports:
+      - "127.0.0.1:3000:80"
+    depends_on:
+      - backend
+    mem_limit: 256m
+
+volumes:
+  ehub_perf_data:
