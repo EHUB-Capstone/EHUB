@@ -223,7 +223,7 @@ export default function AssignMentorsModal({ classId, onClose, onAssigned }: Ass
     <>
       <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="manage-mentors-title">
         <div className="absolute inset-0 bg-black/40 backdrop-blur-xs animate-fade-in" onClick={busy ? undefined : onClose} />
-        <div ref={dialogRef} tabIndex={-1} className="relative flex max-h-[calc(100dvh-1rem)] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-float outline-none animate-scale-in sm:max-h-[calc(100dvh-3rem)] sm:rounded-2xl">
+        <div ref={dialogRef} tabIndex={-1} className="relative flex max-h-[calc(100dvh-1rem)] w-full max-w-5xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-float outline-none animate-scale-in sm:max-h-[calc(100dvh-3rem)] sm:rounded-2xl">
           <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-4">
             <div>
               <Link to="/mentors" className="text-xs text-primary">{t('assignMentorsModal.mentorDirectory')}</Link>

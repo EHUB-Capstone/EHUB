@@ -99,7 +99,7 @@ export default function ImportSemesterGroupsModal({
     <>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
         <button type="button" aria-label={t('common:actions.close')} className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-        <div className="relative flex max-h-[92vh] w-full max-w-4xl flex-col rounded-2xl bg-white shadow-float">
+        <div className="relative flex max-h-[94vh] w-full max-w-5xl flex-col rounded-2xl bg-white shadow-float">
           <div className="flex items-start justify-between border-b border-slate-100 p-6">
             <div>
               <h2 className="text-xl font-bold text-slate-900">{t('importSemesterGroupsModal.importSemesterGroups')}</h2>

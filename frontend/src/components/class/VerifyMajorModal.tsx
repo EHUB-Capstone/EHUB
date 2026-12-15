@@ -225,7 +225,7 @@ export default function VerifyMajorModal({ classId, onClose, onUpdated }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
 
-      <div className="relative bg-white rounded-2xl shadow-float w-full max-w-3xl max-h-[92vh] flex flex-col animate-scale-in">
+      <div className="relative bg-white rounded-2xl shadow-float w-full max-w-5xl max-h-[94vh] flex flex-col animate-scale-in">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-slate-100">
           <div>
