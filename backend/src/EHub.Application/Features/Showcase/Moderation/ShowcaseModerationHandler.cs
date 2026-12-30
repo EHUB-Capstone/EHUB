@@ -26,7 +26,7 @@ public sealed class ShowcaseModerationHandler(
         var showcase = await LoadOwnedAsync(showcaseId, userId, cancellationToken);
         if (showcase is null) return NotFound<ShowcaseDto>();
 
-        if (showcase.Status is not (ShowcaseStatus.Draft or ShowcaseStatus.ChangesRequested or ShowcaseStatus.Hidden))
+        if (showcase.Status is not (ShowcaseStatus.Draft or ShowcaseStatus.Hidden))
             return InvalidState<ShowcaseDto>($"A page in status {showcase.Status} cannot be submitted for review.");
         if (!request.AcknowledgedPublishWarning)
             return Invalid<ShowcaseDto>("Confirm that the content may be shown publicly before submitting.");
@@ -38,6 +38,10 @@ public sealed class ShowcaseModerationHandler(
             return Invalid<ShowcaseDto>("Complete the Description, Problem and Solution in your Project Profile before submitting.");
 
         var now = dateTimeProvider.UtcNow;
+        var links = await context.ShowcaseLinks.AsNoTracking().Where(x => x.ShowcaseProjectId == showcase.Id)
+            .Select(x => new ShowcaseLinkRequest { Label = x.Label, Url = x.Url }).ToListAsync(cancellationToken);
+        var language = await Reports.ShowcaseLanguageGuard.ValidatePageAsync(context, showcase.ProjectLineageId, showcase.Highlights, links, cancellationToken);
+        if (language.IsFailure) return Result.Failure<ShowcaseDto>(language.Error);
         Transition(showcase, ShowcaseStatus.PendingReview, "Submitted for review.", userId, now);
         showcase.ReviewNote = null;
 
@@ -89,6 +93,14 @@ public sealed class ShowcaseModerationHandler(
             return Invalid<ShowcaseDto>("A note explaining the decision is required.");
         if (action == ShowcaseModerationAction.Unhide && showcase.PublishedAt is null)
             return InvalidState<ShowcaseDto>("This page was never published. Ask the team to submit it for review.");
+
+        if (action is ShowcaseModerationAction.Approve or ShowcaseModerationAction.Unhide)
+        {
+            var links = await context.ShowcaseLinks.AsNoTracking().Where(x => x.ShowcaseProjectId == showcase.Id)
+                .Select(x => new ShowcaseLinkRequest { Label = x.Label, Url = x.Url }).ToListAsync(cancellationToken);
+            var language = await Reports.ShowcaseLanguageGuard.ValidatePageAsync(context, showcase.ProjectLineageId, showcase.Highlights, links, cancellationToken);
+            if (language.IsFailure) return Result.Failure<ShowcaseDto>(language.Error);
+        }
 
         var now = dateTimeProvider.UtcNow;
         Transition(showcase, rule.To, trimmedNote ?? rule.DefaultNote, userId, now);
@@ -157,6 +169,8 @@ public sealed class ShowcaseModerationHandler(
                 ClassCode = project?.ClassCode ?? string.Empty,
                 ReviewNote = showcase.ReviewNote,
                 PublishedAt = showcase.PublishedAt,
+                IsFeatured = showcase.IsFeatured,
+                FeaturedAt = showcase.FeaturedAt,
                 SubmittedOrUpdatedAt = showcase.UpdatedAt ?? showcase.CreatedAt
             };
         }).ToArray();
@@ -172,8 +186,6 @@ public sealed class ShowcaseModerationHandler(
     {
         [ShowcaseModerationAction.Approve] = new(ShowcaseStatus.PendingReview, ShowcaseStatus.Published, "approved", false,
             "Approved for publication.", "Your showcase page was approved", "It is now visible to the E-HUB community."),
-        [ShowcaseModerationAction.RequestChanges] = new(ShowcaseStatus.PendingReview, ShowcaseStatus.ChangesRequested, "sent back for changes", true,
-            "Changes requested.", "Changes requested for your showcase page", "The reviewer asked for changes before it can be published."),
         [ShowcaseModerationAction.Reject] = new(ShowcaseStatus.PendingReview, ShowcaseStatus.Draft, "rejected", true,
             "Rejected.", "Your showcase page was not approved", "It was returned to draft and is not public."),
         [ShowcaseModerationAction.Hide] = new(ShowcaseStatus.Published, ShowcaseStatus.Hidden, "hidden", true,
@@ -192,6 +204,19 @@ public sealed class ShowcaseModerationHandler(
 
     private void Transition(ShowcaseProject showcase, ShowcaseStatus to, string? note, Guid actorId, DateTime now)
     {
+        if (to == ShowcaseStatus.Hidden)
+        {
+            if (showcase.IsFeatured)
+            {
+                context.ShowcaseReviewHistories.Add(new ShowcaseReviewHistory
+                {
+                    ShowcaseProjectId = showcase.Id, FromStatus = showcase.Status, ToStatus = showcase.Status,
+                    Note = "Featured selection removed because the showcase was hidden.", ActorId = actorId, CreatedAt = now
+                });
+            }
+            showcase.IsFeatured = false;
+            showcase.FeaturedAt = null;
+        }
         context.ShowcaseReviewHistories.Add(new ShowcaseReviewHistory
         {
             ShowcaseProjectId = showcase.Id,

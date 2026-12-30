@@ -3,29 +3,53 @@ import test from 'node:test';
 import MockAdapter from 'axios-mock-adapter';
 import axiosClient from '../src/api/axiosClient.ts';
 import { mentorAdminApi } from '../src/api/mentorAdminApi.ts';
+import { MentorAllocationJobError, waitForMentorAllocationJob } from '../src/utils/mentorAllocationJob.ts';
 import type {
   MentorAllocationEdit,
   MentorAllocationMentorLoad,
   MentorAllocationPreview,
   MentorAllocationRowPreview,
+  MentorAllocationFitDetails,
 } from '../src/types/mentorAdmin.ts';
 import type { TeamGridRow } from '../src/utils/mentorAllocationPreview.ts';
 import {
   ALL_CLASSES,
   buildTeamGrid,
   filterTeamGrid,
+  formatAllocationPreviewReasons,
+  formatAllocationReason,
   getAiReviewAssignments,
+  getAvailableFitAlternatives,
+  getMissingProfileFields,
   resolveClassFilter,
   teamClassOptions,
   findEdit,
   getMentorCandidates,
+  getMentorLoadImpact,
   getSubjectColumns,
   isReplaceReasonValid,
   keepAppliedEdits,
   removeEdit,
   summarizePreview,
+  summarizeAllocationQuality,
   upsertEdit,
 } from '../src/utils/mentorAllocationPreview.ts';
+
+test('assignment copy uses AI without exposing the provider or model identifier', () => {
+  assert.equal(formatAllocationReason('Gemini (gemini-3.5-flash-lite) đề xuất; bằng chứng: React'), 'AI đề xuất; bằng chứng: React');
+  assert.equal(formatAllocationReason('50% × Hồ sơ 73.75 + 30% × Gemini 70 = 57.88'), '50% × Hồ sơ 73.75 + 30% × AI 70 = 57.88');
+  assert.equal(formatAllocationReason('Model: gemini-3.1-flash-lite'), 'Model: AI');
+  assert.equal(formatAllocationReason('Gemini startupDomain: 75/100; bằng chứng: Ươm tạo'), 'Lĩnh vực: 75/100; bằng chứng: Ươm tạo');
+  assert.equal(formatAllocationReason('Ưu tiên lịch sử: +4 điểm'), 'Ưu tiên lịch sử: +4 điểm');
+});
+
+test('preview reasons omit the Technology criterion and retain other supporting passages', () => {
+  assert.deepEqual(formatAllocationPreviewReasons([
+    'Gemini technology: 75/100; bằng chứng: React',
+    'AI technology: 50/100; bằng chứng: PostgreSQL',
+    'Gemini experience: 75/100; bằng chứng: Led a technology project',
+  ]), ['Kinh nghiệm: 75/100; bằng chứng: Led a technology project']);
+});
 
 const row = (overrides: Partial<MentorAllocationRowPreview>): MentorAllocationRowPreview => ({
   teamId: 't1',
@@ -65,6 +89,75 @@ const preview = (overrides: Partial<MentorAllocationPreview> = {}): MentorAlloca
   warnings: [],
   assignments: [],
   ...overrides,
+});
+
+const fitDetails = (overrides: Partial<MentorAllocationFitDetails> = {}): MentorAllocationFitDetails => ({
+  profileScore: 75,
+  hasEvidence: true,
+  criteria: [
+    { key: 'experience', score: 75, evidence: 'Synthetic mentoring in customer development' },
+    { key: 'expertise', score: 75, evidence: 'Customer development' },
+    { key: 'startupDomain', score: 0, evidence: null },
+    { key: 'technology', score: 0, evidence: null },
+    { key: 'bio', score: 50, evidence: 'Business education' },
+  ],
+  availableProfileFields: ['experience', 'expertise', 'bio'],
+  projectNeeds: ['Validate the customer problem'],
+  ...overrides,
+});
+
+test('fit criteria, source passages, project needs and alternatives stay on the assessed mentor slot', () => {
+  const details = fitDetails();
+  const alternatives = [{ mentorProfileId: 'alternative', mentorName: 'Synthetic alternative', fitScore: 50,
+    hasEvidence: true, reasons: ['Customer development'] }];
+  const grid = buildTeamGrid(preview({ strategy: 'Ai', assignments: [
+    row({ fitScore: 53, fitDetails: details, alternatives }),
+    row({ mentorType: 'Academic', mentorProfileId: 'technical', source: 'Manual' }),
+  ] }));
+  assert.deepEqual(grid[0].enterprise.fitDetails, details);
+  assert.deepEqual(grid[0].enterprise.alternatives, alternatives);
+  assert.equal(grid[0].academic.fitDetails, undefined);
+  assert.equal(grid[0].academic.alternatives, undefined);
+});
+
+test('missing source fields are distinct from a scored criterion with no relevant evidence', () => {
+  const visibleFields = ['experience', 'expertise', 'startupDomain', 'bio'];
+  assert.deepEqual(getMissingProfileFields(fitDetails()), ['startupDomain']);
+  assert.deepEqual(getMissingProfileFields(fitDetails({ availableProfileFields: visibleFields, hasEvidence: false })), []);
+  assert.equal(getMissingProfileFields(undefined), null, 'a legacy response does not tell us which fields are missing');
+});
+
+test('AI quality summary counts only assessed new proposals and separates missing data from low fit', () => {
+  const value = preview({ strategy: 'Ai', assignments: [
+    row({ teamId: 'supported', fitScore: 56, fitDetails: fitDetails() }),
+    row({ teamId: 'low-fit', fitScore: 0, fitDetails: fitDetails({ hasEvidence: false,
+      availableProfileFields: ['experience', 'expertise', 'startupDomain', 'bio'] }) }),
+    row({ teamId: 'not-scored', fitScore: null }),
+    row({ teamId: 'manual', source: 'Manual', fitScore: 99 }),
+    row({ teamId: 'kept', source: 'Retained', fitScore: 99 }),
+  ] });
+  assert.deepEqual(summarizeAllocationQuality(value), {
+    assessed: 2, supported: 1, needsReview: 1, missingProfileData: 1, unknownProfileData: 0, averageFit: 28,
+  });
+  assert.deepEqual(summarizeAllocationQuality(preview({ strategy: 'Ai' })), {
+    assessed: 0, supported: 0, needsReview: 0, missingProfileData: 0, unknownProfileData: 0, averageFit: null,
+  });
+  assert.equal(summarizeAllocationQuality(preview({ strategy: 'Balanced' })), null);
+  assert.equal(summarizeAllocationQuality(preview({ strategy: 'Ai', assignments: [row({ fitScore: 50 })] }))?.unknownProfileData, 1);
+});
+
+test('alternative suggestions require supporting evidence and an eligible mentor, with no duplicates', () => {
+  const alternative = (id: string, score: number, hasEvidence = true) => ({ mentorProfileId: id,
+    mentorName: `Synthetic ${id}`, fitScore: score, hasEvidence, reasons: ['Professional source evidence'] });
+  const slot = { mentorProfileId: 'current', alternatives: [
+    alternative('current', 99), alternative('unavailable', 100), alternative('no-evidence', 90, false),
+    alternative('invalid', Number.NaN), alternative('second', 60), alternative('first', 80),
+    alternative('first', 79), alternative('third', 50), alternative('fourth', 40),
+  ] };
+  const candidates = ['current', 'no-evidence', 'invalid', 'second', 'first', 'third', 'fourth']
+    .map(id => load({ mentorProfileId: id }));
+  assert.deepEqual(getAvailableFitAlternatives(slot, candidates).map(item => item.mentorProfileId), ['first', 'second', 'third']);
+  assert.deepEqual(getAvailableFitAlternatives({ mentorProfileId: 'current' }, candidates), []);
 });
 
 test('buildTeamGrid shows existing, retained, allocated, manual and unfilled slots per team', () => {
@@ -147,6 +240,35 @@ test('getMentorCandidates keeps the matching mentor type and puts the lightest l
   }), 'Enterprise');
 
   assert.deepEqual(candidates.map(item => item.mentorProfileId), ['b', 'a']);
+});
+
+test('changing a mentor forecasts both loads from the current preview without changing its data', () => {
+  const value = preview({ mentorLoads: [
+    load({ mentorProfileId: 'old', mentorName: 'Current mentor', totalAfter: 4 }),
+    load({ mentorProfileId: 'next', mentorName: 'Alternative mentor', totalAfter: 2 }),
+  ] });
+  const before = structuredClone(value);
+  assert.deepEqual(getMentorLoadImpact(value, { mentorProfileId: 'old' }, 'next'), {
+    selected: { mentorName: 'Alternative mentor', before: 2, after: 3 },
+    previous: { mentorName: 'Current mentor', before: 4, after: 3 },
+  });
+  assert.deepEqual(value, before);
+});
+
+test('load forecasts do not add a second team when retaining the same mentor', () => {
+  const value = preview({ mentorLoads: [load({ mentorProfileId: 'same', totalAfter: 5 })] });
+  assert.deepEqual(getMentorLoadImpact(value, { mentorProfileId: 'same' }, 'same'), {
+    selected: { mentorName: 'Mentor 1', before: 5, after: 5 }, previous: null,
+  });
+  assert.equal(getMentorLoadImpact(value, { mentorProfileId: 'same' }, 'unknown'), null);
+});
+
+test('filling an empty slot forecasts only the selected mentor and unknown loads stay unavailable', () => {
+  const value = preview({ mentorLoads: [load({ totalAfter: 0 })] });
+  assert.deepEqual(getMentorLoadImpact(value, { mentorProfileId: null }, 'm1'), {
+    selected: { mentorName: 'Mentor 1', before: 0, after: 1 }, previous: null,
+  });
+  assert.equal(getMentorLoadImpact(preview({ mentorLoads: [load({ totalAfter: Number.NaN })] }), { mentorProfileId: null }, 'm1'), null);
 });
 
 test('getSubjectColumns returns each subject once in natural order', () => {
@@ -293,13 +415,13 @@ test('attention filter includes filled AI suggestions that need evidence review'
 
 test('the AI preview keeps the history and achievement score breakdown on the correct mentor slot', () => {
   const history = { baseFitScore: 80, completedSessionCount: 10, mentoredTeamCount: 2,
-    achievementCount: 2, historyBonus: 7, achievementBonus: 4 };
+    achievementCount: 2, historyBonus: 4, achievementBonus: 4 };
   const grid = buildTeamGrid(preview({ strategy: 'Ai', assignments: [
-    row({ fitScore: 91, history }),
+    row({ fitScore: 88, history }),
     row({ mentorType: 'Academic', mentorProfileId: 'other', fitScore: 0,
       history: { ...history, baseFitScore: 0, historyBonus: 0, achievementBonus: 0 } }),
   ] }));
-  assert.equal(grid[0].enterprise.fitScore, 91);
+  assert.equal(grid[0].enterprise.fitScore, 88);
   assert.deepEqual(grid[0].enterprise.history, history);
   assert.equal(grid[0].academic.history?.achievementBonus, 0);
   assert.equal(grid[0].academic.needsReview, true);
@@ -308,15 +430,18 @@ test('the AI preview keeps the history and achievement score breakdown on the co
 test('AI client keeps class scope, seed and manual edits, and saves only on explicit acceptance', async () => {
   const mock = new MockAdapter(axiosClient);
   try {
-    const suggested = preview({ sessionId: 'ai-session', strategy: 'Ai' });
+    const suggested = preview({ sessionId: 'ai-session', strategy: 'Ai', assignments: [row({ fitScore: 53, fitDetails: fitDetails(),
+      alternatives: [{ mentorProfileId: 'm2', mentorName: 'Synthetic alternative', fitScore: 49, hasEvidence: true, reasons: ['Customer coaching'] }] })] });
     mock.onPost('/admin/mentors/allocations/preview').reply(200, { success: true, data: suggested });
     mock.onPost('/admin/mentors/allocations/commit').reply(200, { success: true, data: { createdCount: 1, skippedCount: 0 } });
     const edit: MentorAllocationEdit = { teamId: 't1', mentorType: 'Enterprise', mentorProfileId: 'm2' };
     const response = await mentorAdminApi.previewAllocation('sem', 42, 'Ai', [edit], false, ['class-1']);
 
     assert.equal(response.data.sessionId, 'ai-session');
+    assert.deepEqual(response.data.assignments[0].fitDetails, suggested.assignments[0].fitDetails);
+    assert.deepEqual(response.data.assignments[0].alternatives, suggested.assignments[0].alternatives);
     assert.equal(mock.history.post.length, 1);
-    assert.equal(mock.history.post[0].timeout, 60_000);
+    assert.equal(mock.history.post[0].timeout, 200_000);
     assert.deepEqual(JSON.parse(mock.history.post[0].data), {
       semesterId: 'sem', classIds: ['class-1'], seed: 42, strategy: 'Ai', edits: [edit], includeTemporaryMentors: false,
     });
@@ -328,6 +453,40 @@ test('AI client keeps class scope, seed and manual edits, and saves only on expl
   } finally {
     mock.restore();
   }
+});
+
+test('AI background jobs report progress and return a proposal without committing assignments', async () => {
+  const mock = new MockAdapter(axiosClient);
+  const controller = new AbortController();
+  const job = { id: 'job-1', status: 'Queued' as const, completedBatches: 0, totalBatches: 2 };
+  try {
+    mock.onPost('/admin/mentors/allocations/jobs').reply(202, { success: true, data: job });
+    mock.onGet('/admin/mentors/allocations/jobs/job-1').replyOnce(200, {
+      success: true, data: { ...job, status: 'Processing', completedBatches: 1 },
+    });
+    mock.onGet('/admin/mentors/allocations/jobs/job-1').reply(200, {
+      success: true, data: { ...job, status: 'Ready', completedBatches: 2, preview: preview() },
+    });
+    const request = { semesterId: 'sem', classIds: ['class-1'], strategy: 'Ai' as const, edits: [],
+      includeTemporaryMentors: true, seed: 42 };
+    const queued = await mentorAdminApi.startAllocationJob(request, controller.signal);
+    const progress: number[] = [];
+    const result = await waitForMentorAllocationJob(queued.data, controller.signal, value => progress.push(value.completedBatches));
+    assert.deepEqual(JSON.parse(mock.history.post[0].data), request);
+    assert.deepEqual(progress, [0, 1, 2]);
+    assert.equal(result.sessionId, preview().sessionId);
+    assert.equal(mock.history.post.length, 1);
+  } finally { controller.abort(); mock.restore(); }
+});
+
+test('failed AI jobs expose their safe message and cancellation stops polling', async () => {
+  const controller = new AbortController();
+  const job = { id: 'job-1', status: 'Failed' as const, completedBatches: 1, totalBatches: 30, message: 'AI temporarily unavailable' };
+  await assert.rejects(waitForMentorAllocationJob(job, controller.signal, () => {}), error =>
+    error instanceof MentorAllocationJobError && error.message === job.message);
+  controller.abort();
+  await assert.rejects(waitForMentorAllocationJob({ ...job, status: 'Processing' }, controller.signal, () => {}),
+    error => error instanceof DOMException && error.name === 'AbortError');
 });
 
 test('semester AI client uses an empty class scope and supports cancelling a pending preview', async () => {

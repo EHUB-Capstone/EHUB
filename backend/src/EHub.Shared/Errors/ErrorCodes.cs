@@ -85,6 +85,9 @@ public static class ErrorCodes
     public const string ClassAccessDenied = "CLASS_ACCESS_DENIED";
     public const string ClassNotFound = "CLASS_NOT_FOUND";
     public const string ClassArchived = "CLASS_ARCHIVED";
+
+    // Chat error codes
+    public const string ChatMessageNotFound = "CHAT_MESSAGE_NOT_FOUND";
     public const string ClassCompleted = "CLASS_COMPLETED";
     public const string ClassCompletionBlocked = "CLASS_COMPLETION_BLOCKED";
     public const string ClassValidationError = "VALIDATION_ERROR";
@@ -171,8 +174,28 @@ public static class ErrorCodes
     public const string ShowcaseValidationError = "SHOWCASE_VALIDATION_ERROR";
     public const string ShowcaseAlreadyExists = "SHOWCASE_ALREADY_EXISTS";
     public const string ShowcaseInvalidState = "SHOWCASE_INVALID_STATE";
+    public const string ShowcaseCommentNotFound = "SHOWCASE_COMMENT_NOT_FOUND";
+    public const string ShowcaseReportNotFound = "SHOWCASE_REPORT_NOT_FOUND";
+    public const string ShowcaseReportAlreadyExists = "SHOWCASE_REPORT_ALREADY_EXISTS";
+    public const string ShowcaseRuleProposalNotFound = "SHOWCASE_RULE_PROPOSAL_NOT_FOUND";
+    public const string ShowcaseRuleProposalAlreadyExists = "SHOWCASE_RULE_PROPOSAL_ALREADY_EXISTS";
+    public const string ShowcaseRuleProposalInvalidPhrase = "SHOWCASE_RULE_PROPOSAL_INVALID_PHRASE";
+    public const string ShowcaseCommentInvalid = "SHOWCASE_COMMENT_INVALID";
+    public const string ShowcaseCommentDuplicate = "SHOWCASE_COMMENT_DUPLICATE";
+    public const string ShowcaseLanguageBlocked = "SHOWCASE_LANGUAGE_BLOCKED";
+    public const string ShowcaseLanguageProfanity = "SHOWCASE_LANGUAGE_BLOCKED_PROFANITY";
+    public const string ShowcaseLanguageInsult = "SHOWCASE_LANGUAGE_BLOCKED_INSULT";
+    public const string ShowcaseLanguageThreat = "SHOWCASE_LANGUAGE_BLOCKED_THREAT";
+    public const string ShowcaseLanguageDefamation = "SHOWCASE_LANGUAGE_BLOCKED_DEFAMATION";
+    public const string ShowcaseLanguageRacism = "SHOWCASE_LANGUAGE_BLOCKED_RACISM";
+    public const string ShowcaseLanguageAdultContent = "SHOWCASE_LANGUAGE_BLOCKED_ADULTCONTENT";
+    public const string ShowcaseLanguageSpam = "SHOWCASE_LANGUAGE_BLOCKED_SPAM";
     public const string ShowcaseConcurrencyConflict = "SHOWCASE_CONCURRENCY_CONFLICT";
     public const string ShowcaseImageUploadFailed = "SHOWCASE_IMAGE_UPLOAD_FAILED";
+    public const string ShowcaseAssistantUnavailable = "SHOWCASE_ASSISTANT_UNAVAILABLE";
+    public const string ShowcaseAssistantKeyRequired = "SHOWCASE_ASSISTANT_KEY_REQUIRED";
+    public const string ShowcaseAssistantKeyInvalid = "SHOWCASE_ASSISTANT_KEY_INVALID";
+    public const string ShowcaseAssistantKeyStorageUnavailable = "SHOWCASE_ASSISTANT_KEY_STORAGE_UNAVAILABLE";
 
     // Project data (cross-semester project list and achievements) error codes
     public const string ProjectDataAccessDenied = "PROJECT_DATA_ACCESS_DENIED";

@@ -47,6 +47,18 @@ internal static class ShowcaseAccess
                 other.ProjectLineageId == project.ProjectLineageId && other.CreatedAt > project.CreatedAt)));
     }
 
+    /// <summary>
+    /// Human reports follow the same class scope as showcase moderation, including reports on comments.
+    /// The parent query filter excludes soft-deleted pages for administrators as well as lecturers.
+    /// </summary>
+    public static IQueryable<ShowcaseReport> ModeratableReports(IApplicationDbContext context, Guid userId, string role)
+    {
+        var showcases = ModeratableShowcases(context, userId, role);
+        return context.ShowcaseReports.Where(report =>
+            report.Source == ShowcaseReportSource.User &&
+            showcases.Any(showcase => showcase.Id == report.ShowcaseProjectId));
+    }
+
     /// <summary>Newest project of a lineage with the team, class and people around it.</summary>
     public static async Task<LatestProject?> LatestProjectAsync(
         IApplicationDbContext context, Guid lineageId, CancellationToken cancellationToken)

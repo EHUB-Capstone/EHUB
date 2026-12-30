@@ -78,24 +78,88 @@ public sealed class MentorCvTextReader(IDocumentPreviewConverter converter) : IM
             DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = MaximumXmlBytes
         });
         var document = XDocument.Load(reader);
-        XNamespace word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-        if (document.Root?.Name != word + "document") throw new InvalidDataException();
+        if (document.Root?.Name != Word + "document") throw new InvalidDataException();
         var text = new StringBuilder();
-        // Paragraphs also include table cells; text runs are joined so formatting does not split Vietnamese words.
-        foreach (var paragraph in document.Descendants(word + "p"))
+        AppendDocxBlocks(document.Root, text, cancellationToken);
+        return text.ToString();
+    }
+
+    /// <summary>
+    /// Separates the cells of a multi-cell table row. Empty cells are kept so the reader of the stored text can tell
+    /// which column a value belongs to. The character is not whitespace, so the profile parser's whitespace
+    /// normalisation leaves it intact, and it is replaced by "/" inside cell text so it cannot appear by accident.
+    /// </summary>
+    internal const char TableCellSeparator = '|';
+    private const int MaximumGridSpan = 32;
+    private const int MaximumNesting = 64;
+    private static readonly XNamespace Word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+    private static void AppendDocxBlocks(XElement container, StringBuilder text, CancellationToken cancellationToken, int depth = 0)
+    {
+        // Real documents nest only a few levels; refuse pathological nesting instead of exhausting the stack.
+        if (depth > MaximumNesting) throw new InvalidDataException();
+        foreach (var child in container.Elements())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            foreach (var node in paragraph.Descendants())
-            {
-                if (node.Name == word + "t") text.Append(node.Value);
-                else if (node.Name == word + "tab") text.Append('\t');
-                else if (node.Name == word + "br" || node.Name == word + "cr") text.Append('\n');
-            }
-            text.AppendLine();
+            if (child.Name == Word + "p") text.AppendLine(ReadParagraph(child));
+            else if (child.Name == Word + "tbl")
+                foreach (var row in child.Elements(Word + "tr")) AppendTableRow(row, text);
+            else AppendDocxBlocks(child, text, cancellationToken, depth + 1);
             if (text.Length > MaximumTextLength) throw new InvalidDataException();
+        }
+    }
+
+    // Text runs are joined so formatting does not split Vietnamese words.
+    private static string ReadParagraph(XElement paragraph)
+    {
+        var text = new StringBuilder();
+        foreach (var node in paragraph.Descendants())
+        {
+            if (node.Name == Word + "t") text.Append(node.Value);
+            else if (node.Name == Word + "tab") text.Append('\t');
+            else if (node.Name == Word + "br" || node.Name == Word + "cr") text.Append('\n');
         }
         return text.ToString();
     }
+
+    private static void CollectParagraphs(XElement container, List<string> paragraphs, int depth = 0)
+    {
+        if (depth > MaximumNesting) throw new InvalidDataException();
+        foreach (var child in container.Elements())
+        {
+            if (child.Name == Word + "p") paragraphs.Add(ReadParagraph(child));
+            else CollectParagraphs(child, paragraphs, depth + 1);
+        }
+    }
+
+    private static void AppendTableRow(XElement row, StringBuilder text)
+    {
+        var cells = new List<List<string>>();
+        foreach (var cell in row.Elements(Word + "tc"))
+        {
+            var paragraphs = new List<string>();
+            CollectParagraphs(cell, paragraphs);
+            cells.Add(paragraphs);
+            // A merged cell occupies several grid columns; add placeholders so later cells keep their column.
+            var span = (int?)cell.Element(Word + "tcPr")?.Element(Word + "gridSpan")?.Attribute(Word + "val") ?? 1;
+            for (var extra = 1; extra < Math.Min(span, MaximumGridSpan); extra++) cells.Add([]);
+        }
+
+        var values = cells.Select(paragraphs => CellText(paragraphs)).ToList();
+        while (values.Count > 0 && values[^1].Length == 0) values.RemoveAt(values.Count - 1);
+        if (values.Count == 0) return;
+        if (values.Count == 1)
+        {
+            // A single value is ordinary text (a heading or a note in a layout table); keep one line per paragraph.
+            foreach (var paragraph in cells[0]) text.AppendLine(paragraph);
+            return;
+        }
+        text.AppendLine(string.Join($" {TableCellSeparator} ", values));
+    }
+
+    private static string CellText(IEnumerable<string> paragraphs) => string.Join(' ', paragraphs
+        .Select(paragraph => string.Join(' ', paragraph.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)))
+        .Where(paragraph => paragraph.Length > 0)).Replace(TableCellSeparator, '/');
 
     private static string ReadPdf(byte[] content, CancellationToken cancellationToken)
     {

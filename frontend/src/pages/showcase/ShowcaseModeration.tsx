@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, ClipboardCheck } from 'lucide-react';
 import Badge from '../../components/ui/Badge';
@@ -10,39 +10,54 @@ import ErrorState from '../../components/ui/ErrorState';
 import LoadingSkeleton from '../../components/ui/LoadingSkeleton';
 import PageHeader from '../../components/ui/PageHeader';
 import ShowcaseModerationActions from '../../components/showcase/ShowcaseModerationActions';
+import ShowcaseFeaturedToggle from '../../components/showcase/ShowcaseFeaturedToggle';
 import ShowcaseStatusBadge from '../../components/showcase/ShowcaseStatusBadge';
+import ShowcaseReports, { type ShowcaseReportsView } from '../../components/showcase/ShowcaseReports';
 import { showcaseApi } from '../../api/showcaseApi';
 import { parseApiError } from '../../utils/apiError';
 import { SHOWCASE_STATUS_META, stageLabel } from '../../utils/showcase';
 import { cn } from '../../utils/cn';
 import type { ShowcaseStatus } from '../../types/showcase';
+import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
+import { formatDateTime as fmtDateTime } from '../../i18n/format';
 
 const PAGE_SIZE = 20;
-const TABS: ShowcaseStatus[] = ['PendingReview', 'ChangesRequested', 'Published', 'Hidden', 'Draft'];
+type ModerationTab = ShowcaseStatus | 'Reports';
+const TABS: ModerationTab[] = ['PendingReview', 'Published', 'Hidden', 'Draft', 'Reports'];
 
 const EMPTY_COPY: Record<ShowcaseStatus, string> = {
-  PendingReview: 'No pages are waiting for review.',
-  ChangesRequested: 'No pages are waiting for the team to make changes.',
-  Published: 'No pages are published yet.',
-  Hidden: 'No pages are hidden.',
-  Draft: 'No pages are in draft.',
+  get PendingReview() { return i18n.t('showcase:showcaseModeration.empty.PendingReview'); },
+  get Published() { return i18n.t('showcase:showcaseModeration.empty.Published'); },
+  get Hidden() { return i18n.t('showcase:showcaseModeration.empty.Hidden'); },
+  get Draft() { return i18n.t('showcase:showcaseModeration.empty.Draft'); },
 };
 
 export default function ShowcaseModeration() {
+  const { t } = useTranslation('showcase');
   const queryClient = useQueryClient();
-  const [status, setStatus] = useState<ShowcaseStatus>('PendingReview');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [status, setStatus] = useState<ModerationTab>(searchParams.get('tab') === 'reports' ? 'Reports' : 'PendingReview');
   const [page, setPage] = useState(1);
+  const reportsView: ShowcaseReportsView = searchParams.get('section') === 'violations' ? 'violations' : 'content';
 
   const queue = useQuery({
     queryKey: ['showcase', 'moderation', status, page],
-    queryFn: ({ signal }) => showcaseApi.getModerationQueue({ status, page, pageSize: PAGE_SIZE }, signal),
+    queryFn: ({ signal }) => showcaseApi.getModerationQueue({ status: status === 'Reports' ? undefined : status, page, pageSize: PAGE_SIZE }, signal),
+    enabled: status !== 'Reports',
     placeholderData: keepPreviousData,
     staleTime: 0,
   });
 
-  const changeStatus = (next: ShowcaseStatus) => {
+  const changeStatus = (next: ModerationTab) => {
     setStatus(next);
     setPage(1);
+    if (next === 'Reports') setSearchParams({ tab: 'reports' });
+    else setSearchParams({});
+  };
+
+  const changeReportsView = (next: ShowcaseReportsView) => {
+    setSearchParams(next === 'violations' ? { tab: 'reports', section: 'violations' } : { tab: 'reports' });
   };
 
   const afterDecision = () => {
@@ -56,12 +71,12 @@ export default function ShowcaseModeration() {
   return (
     <main className="mx-auto max-w-5xl p-4 sm:p-8">
       <PageHeader
-        title="Showcase Moderation"
-        subtitle="Review the project pages teams want to publish. Lecturers see their own classes; administrators see every page."
-        breadcrumb={['Showcase', 'Moderation']}
+        title={t('showcaseModeration.showcaseModeration')}
+        subtitle={t('showcaseModeration.reviewTheProjectPagesTeamsWant')}
+        breadcrumb={[{ label: t('showcaseReports.showcase'), to: '/showcase' }, 'Moderation']}
       />
 
-      <div role="tablist" aria-label="Page status" className="mb-5 flex flex-wrap gap-2">
+      <div role="tablist" aria-label={t('showcaseModeration.pageStatus')} className="mb-5 flex flex-wrap gap-2">
         {TABS.map((tab) => (
           <button
             key={tab}
@@ -76,33 +91,35 @@ export default function ShowcaseModeration() {
                 : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
             )}
           >
-            {SHOWCASE_STATUS_META[tab].label}
+            {tab === 'Reports' ? t('showcaseModeration.reports') : SHOWCASE_STATUS_META[tab].label}
           </button>
         ))}
       </div>
 
-      {queue.isPending && (
-        <div className="space-y-4" role="status" aria-label="Loading showcase pages">
+      {status === 'Reports' && <ShowcaseReports view={reportsView} onViewChange={changeReportsView} />}
+
+      {status !== 'Reports' && queue.isPending && (
+        <div className="space-y-4" role="status" aria-label={t('showcaseModeration.loadingShowcasePages')}>
           <LoadingSkeleton variant="card" />
           <LoadingSkeleton variant="card" />
         </div>
       )}
 
-      {queue.isError && (
+      {status !== 'Reports' && queue.isError && (
         <ErrorState
-          title="Could not load the review queue"
-          message={parseApiError(queue.error, 'Failed to load showcase pages.').message}
+          title={t('showcaseModeration.couldNotLoadTheReviewQueue')}
+          message={parseApiError(queue.error, t('showcaseModeration.failedToLoadShowcasePages')).message}
           onRetry={() => { void queue.refetch(); }}
         />
       )}
 
-      {queue.isSuccess && queue.data.items.length === 0 && (
+      {status !== 'Reports' && queue.isSuccess && queue.data.items.length === 0 && (
         <Card hover={false}>
-          <EmptyState icon={ClipboardCheck} title="Nothing here" description={EMPTY_COPY[status]} />
+          <EmptyState icon={ClipboardCheck} title={t('showcaseModeration.nothingHere')} description={EMPTY_COPY[status]} />
         </Card>
       )}
 
-      {queue.isSuccess && queue.data.items.length > 0 && (
+      {status !== 'Reports' && queue.isSuccess && queue.data.items.length > 0 && (
         <>
           <ul className={cn('space-y-4', queue.isPlaceholderData && 'opacity-60')} aria-busy={queue.isPlaceholderData}>
             {queue.data.items.map((item) => (
@@ -114,6 +131,7 @@ export default function ShowcaseModeration() {
                       <h2 className="mt-1 break-words text-subheading text-secondary">
                         <Link
                           to={`/showcase/${item.id}`}
+                          state={{ showcaseBackTo: '/showcase/moderation', showcaseBackLabel: 'Showcase Moderation' }}
                           className="after:absolute after:inset-0 after:content-[''] hover:text-primary-700 focus-visible:outline-none focus-visible:underline"
                         >
                           {item.projectName}
@@ -121,15 +139,17 @@ export default function ShowcaseModeration() {
                       </h2>
                       {item.description && <p className="mt-1 text-body text-slate-600">{item.description}</p>}
                       <p className="mt-2 text-caption text-slate-600">
-                        Updated {new Date(item.submittedOrUpdatedAt).toLocaleString()}
+                        {t('showcaseModeration.updated', { v1: fmtDateTime(item.submittedOrUpdatedAt) })}
                       </p>
                       {item.reviewNote && (
-                        <p className="mt-2 text-body-sm text-slate-600">Last note: {item.reviewNote}</p>
+                        <p className="mt-2 text-body-sm text-slate-600">{t('showcaseModeration.lastNote', { reviewNote: item.reviewNote })}</p>
                       )}
                     </div>
                     <div className="flex shrink-0 flex-wrap items-center gap-2">
                       <ShowcaseStatusBadge status={item.status} />
                       <Badge variant="brand" size="md">{stageLabel(item.developmentStage)}</Badge>
+                      {item.isFeatured && <Badge variant="brand" size="sm">{t('featureCurator.featured')}</Badge>}
+                      {item.status === 'Published' && <ShowcaseFeaturedToggle compact showcaseId={item.id} title={item.projectName} isFeatured={item.isFeatured} onChanged={afterDecision} />}
                     </div>
                   </div>
                   <div className="relative z-10 mt-4 border-t border-slate-200 pt-4">
@@ -143,8 +163,8 @@ export default function ShowcaseModeration() {
                     {item.status === 'Draft' || (item.status === 'Hidden' && item.publishedAt === null) ? (
                       <p className="text-body-sm text-slate-600">
                         {item.status === 'Draft'
-                          ? 'The team is still editing this page.'
-                          : 'Never published. The team must submit it for review again.'}
+                          ? t('showcaseModeration.theTeamIsStillEditingThis')
+                          : t('showcaseModeration.neverPublishedTheTeamMustSubmit')}
                       </p>
                     ) : null}
                   </div>
@@ -153,16 +173,16 @@ export default function ShowcaseModeration() {
             ))}
           </ul>
 
-          <nav className="mt-6 flex items-center justify-between gap-3" aria-label="Pagination">
+          <nav className="mt-6 flex items-center justify-between gap-3" aria-label={t('showcaseModeration.pagination')}>
             <p className="text-body-sm text-slate-600">
-              {queue.data.total} page{queue.data.total === 1 ? '' : 's'} · Page {queue.data.page} of {totalPages}
+              {t('showcaseModeration.queueSummary', { count: queue.data.total, page: queue.data.page, totalPages })}
             </p>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" icon={ChevronLeft} disabled={page <= 1 || queue.isPlaceholderData} onClick={() => setPage((current) => Math.max(1, current - 1))}>
-                Previous
+                {t('common:actions.previous')}
               </Button>
               <Button variant="outline" size="sm" iconRight={ChevronRight} disabled={page >= totalPages || queue.isPlaceholderData} onClick={() => setPage((current) => current + 1)}>
-                Next
+                {t('common:actions.next')}
               </Button>
             </div>
           </nav>

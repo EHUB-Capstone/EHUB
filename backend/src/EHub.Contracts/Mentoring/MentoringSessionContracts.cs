@@ -16,6 +16,22 @@ public sealed class MentoringSessionResponse
     public IReadOnlyCollection<MentoringActionItemResponse> ActionItems { get; init; } = [];
 }
 
+/// <summary>Filter and paging for the mentoring session list; page numbers start at 1.</summary>
+public sealed class ListMentoringSessionsRequest
+{
+    public const string ScopeAll = "all";
+    public const string ScopeUpcoming = "upcoming";
+    public const string ScopeHistory = "history";
+    public const int DefaultPageSize = 20;
+    public const int MaxPageSize = 50;
+
+    public Guid? TeamId { get; init; }
+    /// <summary>`upcoming`: scheduled sessions that have not ended, soonest first. `history`: every other session, newest first. `all`: both, newest first.</summary>
+    public string? Scope { get; init; }
+    public int PageIndex { get; init; } = 1;
+    public int PageSize { get; init; } = DefaultPageSize;
+}
+
 public sealed class SaveMentoringSessionRequest
 {
     public Guid? MentorAssignmentId { get; init; }

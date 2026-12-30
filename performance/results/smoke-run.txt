@@ -1,0 +1,3 @@
+﻿started=2026-12-12T23:01:24
+finished=2026-12-12T23:02:33
+k6_exit_code=0

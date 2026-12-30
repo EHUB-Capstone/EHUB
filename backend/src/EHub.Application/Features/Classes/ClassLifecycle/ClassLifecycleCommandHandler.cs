@@ -165,6 +165,12 @@ public sealed class ClassLifecycleCommandHandler : IClassLifecycleCommandHandler
             AddAuditAndEvent(targetClass, RestoredAction, "Class.Restored.v1", ClassStatus.Archived, restoredStatus, reason, currentUserId, now);
         }
 
+        // Chat follows the class: archived (or restored back to Completed) classes are read-only, any other status is writable.
+        var chatGroups = await _context.ChatGroups.Where(item => item.ClassId == targetClass.Id).ToListAsync(cancellationToken);
+        var chatReadOnly = ClassStateRules.IsReadOnly(targetClass.Status);
+        foreach (var group in chatGroups)
+            group.IsReadOnly = chatReadOnly;
+
         await _context.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(

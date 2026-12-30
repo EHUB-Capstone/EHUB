@@ -1,6 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
-using EHub.Application.Features.Mentoring.TrainedRanking;
+using EHub.Application.Features.Mentoring.Evidence;
 
 namespace EHub.Application.Features.Workspaces.CheckpointSummaries;
 
@@ -18,14 +18,21 @@ internal static partial class CheckpointInjectionGuard
 
     public static bool IsInstructionToAi(string sentence)
     {
-        var text = MentorRankingFeatures.Normalize(sentence);
+        var text = MentorEvidenceText.Normalize(sentence);
         return text.Length > 0 && (AddressesTheAi().IsMatch(text) || OverridesInstructions().IsMatch(text) || AsksForAGrade().IsMatch(text));
     }
 
     /// <returns>The text without those sentences, and how many sentences were left out.</returns>
     public static (string Text, int Removed) Strip(string text)
     {
-        var removed = 0;
+        var (clean, removed) = StripWithSentences(text);
+        return (clean, removed.Count);
+    }
+
+    /// <returns>The text without those sentences, and the sentences themselves, so a reviewer can be shown what the file said.</returns>
+    public static (string Text, IReadOnlyList<string> Removed) StripWithSentences(string text)
+    {
+        var removed = new List<string>();
         var lines = new List<string>();
         foreach (var line in text.Split('\n'))
         {
@@ -33,7 +40,7 @@ internal static partial class CheckpointInjectionGuard
             var kept = new List<string>();
             foreach (var part in parts)
             {
-                if (part.Trim().Length > 0 && IsInstructionToAi(part)) removed++;
+                if (part.Trim().Length > 0 && IsInstructionToAi(part)) removed.Add(part.Trim());
                 else kept.Add(part);
             }
             lines.Add(string.Join(' ', kept).Trim());

@@ -92,6 +92,24 @@ export interface MentoringSession {
   actionItems: MentoringActionItem[];
 }
 
+/** `upcoming`: scheduled and not yet over; `history`: everything else; `all`: both. */
+export type MentoringSessionScope = 'upcoming' | 'history' | 'all';
+
+export interface MentoringSessionQuery {
+  teamId?: string;
+  scope?: MentoringSessionScope;
+  pageIndex?: number;
+  pageSize?: number;
+}
+
+export interface MentoringSessionPage {
+  items: MentoringSession[];
+  pageIndex: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+}
+
 export interface SaveMentoringSession {
   mentorAssignmentId?: string;
   teamId: string;

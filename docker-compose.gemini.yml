@@ -1,0 +1,31 @@
+services:
+  backend:
+    environment:
+      Mentoring__MatchingProvider: Gemini
+      Mentoring__Gemini__ApiKey: ${GEMINI_API_KEY:?GEMINI_API_KEY must be provided by the server secret store}
+      Mentoring__Gemini__Model: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      Mentoring__Gemini__FallbackModels: ${GEMINI_FALLBACK_MODELS:-gemini-3.1-flash-lite}
+      Mentoring__Gemini__DataTransferEnabled: ${GEMINI_DATA_TRANSFER_ENABLED:-false}
+      Mentoring__Gemini__MinimumRequestIntervalSeconds: ${GEMINI_MINIMUM_REQUEST_INTERVAL_SECONDS:-12}
+      Mentoring__Gemini__MaxConcurrentRequests: ${GEMINI_MAX_CONCURRENT_REQUESTS:-1}
+      # Showcase chat is opt-in and has no server-side key: every user pastes their own Gemini key in the chat.
+      Showcase__Assistant__Enabled: ${SHOWCASE_ASSISTANT_ENABLED:-false}
+      Showcase__Assistant__Model: ${SHOWCASE_ASSISTANT_MODEL:-gemini-3.5-flash-lite}
+      Showcase__Assistant__FallbackModels: ${SHOWCASE_ASSISTANT_FALLBACK_MODELS:-gemini-3.1-flash-lite}
+      ShowcaseAssistantRateLimiting__RequestsPerUserPerMinute: ${SHOWCASE_ASSISTANT_REQUESTS_PER_USER_PER_MINUTE:-8}
+      ShowcaseAssistantRateLimiting__KeyRequestsPerUserPerMinute: ${SHOWCASE_ASSISTANT_KEY_REQUESTS_PER_USER_PER_MINUTE:-30}
+      # Optional. With an encryption key (32 random bytes, Base64) users may save their own Gemini key to their account; it is stored
+      # encrypted with this key. Leave empty to keep that off. The value belongs in the server secret store only: never in the repo and
+      # never in a backup of the database. Replace the active id to rotate; keep a retired key listed while keys made with it are in use.
+      Showcase__Assistant__KeyEncryption__ActiveKeyId: ${SHOWCASE_ASSISTANT_KEY_ENCRYPTION_ACTIVE_ID:-}
+      Showcase__Assistant__KeyEncryption__Keys__1: ${SHOWCASE_ASSISTANT_KEY_ENCRYPTION_KEY_1:-}
+      Showcase__Assistant__KeyEncryption__Keys__2: ${SHOWCASE_ASSISTANT_KEY_ENCRYPTION_KEY_2:-}
+      Showcase__Assistant__KeyEncryption__Keys__3: ${SHOWCASE_ASSISTANT_KEY_ENCRYPTION_KEY_3:-}
+      Mentoring__Allocation__AcademicMethod: ${MENTOR_ACADEMIC_METHOD:-Balanced}
+      Mentoring__Allocation__MaxProviderRetries: ${MENTOR_AI_PROVIDER_RETRIES:-2}
+      Mentoring__Allocation__ProviderRetryDelaySeconds: ${MENTOR_AI_PROVIDER_RETRY_DELAY_SECONDS:-65}
+      Mentoring__Scoring__ExperienceWeight: ${MENTOR_RULE_EXPERIENCE_WEIGHT:-35}
+      Mentoring__Scoring__ExpertiseWeight: ${MENTOR_RULE_EXPERTISE_WEIGHT:-25}
+      Mentoring__Scoring__StartupDomainWeight: ${MENTOR_RULE_STARTUP_DOMAIN_WEIGHT:-15}
+      Mentoring__Scoring__TechnologyWeight: ${MENTOR_RULE_TECHNOLOGY_WEIGHT:-20}
+      Mentoring__Scoring__BioWeight: ${MENTOR_RULE_BIO_WEIGHT:-5}

@@ -1,4 +1,5 @@
 using EHub.Application.Common.Interfaces.Persistence;
+using EHub.Application.Common.Interfaces.Services;
 using EHub.Application.Features.Showcase.Discovery;
 using EHub.Contracts.Showcase;
 using EHub.Domain.Entities;
@@ -12,31 +13,68 @@ namespace EHub.ApplicationTests.Features.Showcase;
 
 public sealed class ShowcaseDiscoveryTests
 {
-    private static GetShowcasesQueryHandler Handler(AppDbContext db) =>
-        new(db, new InMemorySearch(), new GetShowcasesRequestValidator());
+    private static GetShowcasesQueryHandler Handler(AppDbContext db, DateTime? now = null) =>
+        new(db, new InMemorySearch(), new GetShowcasesRequestValidator(), new FixedClock(now ?? DateTime.UtcNow));
+
+    private sealed record FixedClock(DateTime UtcNow) : IDateTimeProvider;
 
     [Fact]
-    public async Task FilterOptions_ReturnAllActiveCatalogIndustriesAndSemesters_WithoutAnyShowcase()
+    public async Task FeaturedFilter_ComposesWithStageSearchAndPaging_AndNeverIncludesHiddenPages()
+    {
+        await using var db = ShowcaseTestData.NewContext();
+        var first = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published);
+        var second = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published);
+        var regular = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published);
+        var hidden = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Hidden);
+        var now = DateTime.UtcNow;
+        foreach (var id in new[] { first.ShowcaseId, second.ShowcaseId, hidden.ShowcaseId })
+        {
+            var page = (await db.ShowcaseProjects.FindAsync(id))!;
+            page.IsFeatured = true;
+            page.FeaturedAt = now;
+        }
+        (await db.ShowcaseProjects.FindAsync(first.ShowcaseId))!.DevelopmentStage = ShowcaseDevelopmentStage.Mvp;
+        await db.SaveChangesAsync();
+        var featured = (await Handler(db).HandleAsync(new() { Featured = true, PageSize = 1, Page = 2 })).Value;
+        featured.TotalItems.Should().Be(2);
+        featured.Items.Should().ContainSingle().Which.IsFeatured.Should().BeTrue();
+        featured.Items.Single().FeaturedAt.Should().Be(now);
+        var mvp = (await Handler(db).HandleAsync(new() { Featured = true, Search = "GARDEN", Stage = "Mvp" })).Value;
+        mvp.Items.Should().ContainSingle().Which.Id.Should().Be(first.ShowcaseId);
+        var normal = (await Handler(db).HandleAsync(new() { Featured = false })).Value;
+        normal.Items.Should().ContainSingle().Which.Id.Should().Be(regular.ShowcaseId);
+        (await Handler(db).HandleAsync(new())).Value.TotalItems.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task FilterOptions_ReturnActiveCatalogIndustries_AndOnlySemestersWithPublishedShowcases()
     {
         await using var db = ShowcaseTestData.NewContext();
         var names = new[] { "BIT_SE", "chatgpt", "ecommom", "infomation", "logictics" };
         db.StartupIndustries.AddRange(names.Select(name => new StartupIndustry { Name = name, NormalizedName = name.ToUpperInvariant() }));
         db.StartupIndustries.Add(new StartupIndustry { Name = "Inactive", NormalizedName = "INACTIVE", Status = StartupIndustryStatus.Inactive });
         db.StartupIndustries.Add(new StartupIndustry { Name = "Deleted", NormalizedName = "DELETED", IsDeleted = true });
-        db.Semesters.AddRange(new Semester { Code = "SP26", Year = 2026, Term = SemesterTerm.Spring },
-            new Semester { Code = "SU26", Year = 2026, Term = SemesterTerm.Summer },
-            new Semester { Code = "FA26", Year = 2026, Term = SemesterTerm.Fall, Status = SemesterStatus.Archived },
-            new Semester { Code = "SP27", Year = 2027, Term = SemesterTerm.Spring },
-            new Semester { Code = "DELETED", Year = 2028, IsDeleted = true });
+        var sp26 = new Semester { Code = "SP26", Year = 2026, Term = SemesterTerm.Spring };
+        var su26 = new Semester { Code = "SU26", Year = 2026, Term = SemesterTerm.Summer };
+        var fa26 = new Semester { Code = "FA26", Year = 2026, Term = SemesterTerm.Fall, Status = SemesterStatus.Archived };
+        var sp27 = new Semester { Code = "SP27", Year = 2027, Term = SemesterTerm.Spring };
+        db.Semesters.AddRange(sp26, su26, fa26, sp27, new Semester { Code = "DELETED", Year = 2028, IsDeleted = true });
+        await db.SaveChangesAsync();
+        // SP26 has two published showcases and FA26 one; SU26 only has a draft and SP27 has none, so neither is offered.
+        foreach (var (semester, status) in new[] { (sp26, ShowcaseStatus.Published), (sp26, ShowcaseStatus.Published), (fa26, ShowcaseStatus.Published), (su26, ShowcaseStatus.Draft) })
+        {
+            var seed = await ShowcaseTestData.SeedAsync(db, status);
+            (await db.Projects.Include(p => p.Team).ThenInclude(t => t.Class).SingleAsync(p => p.ProjectLineageId == seed.LineageId)).Team.Class.SemesterId = semester.Id;
+        }
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
         var result = await Handler(db).GetFilterOptionsAsync();
         result.Value.Industries.Should().BeEquivalentTo(names);
-        result.Value.Semesters.Select(semester => semester.Code).Should().Equal("SP27", "FA26", "SU26", "SP26");
+        result.Value.Semesters.Select(semester => (semester.Code, semester.ProjectCount)).Should().Equal(("FA26", 1), ("SP26", 2));
         db.ChangeTracker.Entries().Should().BeEmpty();
         foreach (var name in names)
             (await Handler(db).HandleAsync(new() { Industry = name })).Value.TotalItems.Should().Be(0);
-        (await Handler(db).HandleAsync(new() { SemesterId = result.Value.Semesters.First().Id })).Value.TotalItems.Should().Be(0);
+        (await Handler(db).HandleAsync(new() { SemesterId = result.Value.Semesters.First().Id })).Value.TotalItems.Should().Be(1);
     }
 
     // InMemory does not implement PostgreSQL ILIKE; its SQL translation is tested separately below.
@@ -58,13 +96,58 @@ public sealed class ShowcaseDiscoveryTests
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
 
+        await db.ShowcaseProjects.Where(page => page.Status == ShowcaseStatus.Published && !page.IsDeleted)
+            .ForEachAsync(page => page.ViewCount = 27);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
         var result = await Handler(db).HandleAsync(new());
 
         result.Value.TotalItems.Should().Be(1);
         result.Value.Items.Should().ContainSingle().Which.ProjectName.Should().Be("Smart Garden");
+        result.Value.Items.Single().ViewCount.Should().Be(27);
         db.ChangeTracker.Entries().Should().BeEmpty();
         var json = System.Text.Json.JsonSerializer.Serialize(result.Value);
         json.Should().NotContain("ReviewNote").And.NotContain("History");
+    }
+
+    [Fact]
+    public async Task Card_ExposesOnlyTheFirstSupportedVideoLinkAsACanonicalUrl()
+    {
+        await using var db = ShowcaseTestData.NewContext();
+        var supported = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published);
+        var legacy = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published);
+        var none = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published);
+        db.ShowcaseLinks.AddRange(
+            new ShowcaseLink { ShowcaseProjectId = supported.ShowcaseId, LinkType = ShowcaseLinkType.Website, Label = "Site", Url = "https://site.example.test", SortOrder = 0 },
+            new ShowcaseLink { ShowcaseProjectId = supported.ShowcaseId, LinkType = ShowcaseLinkType.Video, Label = "Demo", Url = "https://youtu.be/dQw4w9WgXcQ?t=5", SortOrder = 1 },
+            new ShowcaseLink { ShowcaseProjectId = legacy.ShowcaseId, LinkType = ShowcaseLinkType.Video, Label = "Old", Url = "https://example.test/old.mp4", SortOrder = 0 });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var items = (await Handler(db).HandleAsync(new())).Value.Items.ToDictionary(item => item.Id);
+
+        items[supported.ShowcaseId].VideoUrl.Should().Be("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+        items[legacy.ShowcaseId].VideoUrl.Should().BeNull();
+        items[none.ShowcaseId].VideoUrl.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Card_ExposesTheFirstUploadedImageAsCover_AndNothingWhenThereIsNone()
+    {
+        await using var db = ShowcaseTestData.NewContext();
+        var withImages = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published);
+        var withoutImages = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published);
+        db.ShowcaseMedia.AddRange(
+            new ShowcaseMedia { ShowcaseProjectId = withImages.ShowcaseId, MediaType = ShowcaseMediaType.Video, Url = "https://cdn.example.test/clip.mp4", SortOrder = 0 },
+            new ShowcaseMedia { ShowcaseProjectId = withImages.ShowcaseId, MediaType = ShowcaseMediaType.Image, Url = "https://cdn.example.test/second.png", SortOrder = 2 },
+            new ShowcaseMedia { ShowcaseProjectId = withImages.ShowcaseId, MediaType = ShowcaseMediaType.Image, Url = "https://cdn.example.test/first.png", SortOrder = 1 });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var items = (await Handler(db).HandleAsync(new())).Value.Items.ToDictionary(item => item.Id);
+
+        items[withImages.ShowcaseId].CoverUrl.Should().Be("https://cdn.example.test/first.png");
+        items[withoutImages.ShowcaseId].CoverUrl.Should().BeNull();
     }
 
     [Theory]
@@ -159,6 +242,207 @@ public sealed class ShowcaseDiscoveryTests
         await db.SaveChangesAsync();
         var expected = rows.OrderBy(row => row.Id).Select(row => row.Id);
         (await Handler(db).HandleAsync(new())).Value.Items.Select(row => row.Id).Should().Equal(expected);
+    }
+
+    [Fact]
+    public async Task Trending_UsesRecentVotesAndFreshness_AndBreaksTiesBeforePaging()
+    {
+        await using var db = ShowcaseTestData.NewContext();
+        var now = new DateTime(2026, 11, 6, 12, 0, 0, DateTimeKind.Utc);
+        var recent = await AddPageAsync(now.AddDays(-7), 5);
+        var freshA = await AddPageAsync(now.AddHours(-1), 6);
+        var freshB = await AddPageAsync(now.AddHours(-1), 6);
+        var oneDay = await AddPageAsync(now.AddDays(-1), 6);
+        var fiveDays = await AddPageAsync(now.AddDays(-5), 10);
+        var unknownDate = await AddPageAsync(null, 10);
+        await AddPageAsync(now, 100, ShowcaseStatus.Hidden);
+
+        AddVote(recent, now.AddDays(-1));
+        AddVote(recent, now.AddHours(-2));
+        AddVote(fiveDays, now.AddDays(-1).AddSeconds(-1));
+        AddVote(fiveDays, now.AddSeconds(1));
+        await db.SaveChangesAsync();
+
+        var handler = Handler(db, now);
+        var firstPage = (await handler.HandleAsync(new() { Sort = " Trending ", PageSize = 3 })).Value;
+        var secondPage = (await handler.HandleAsync(new() { Sort = "trending", Page = 2, PageSize = 3 })).Value;
+        var equalTime = new[] { freshA, freshB }.Order().ToArray();
+
+        firstPage.TotalItems.Should().Be(6);
+        // The recent project scores 11: below the newer ties, but above the 10-point group.
+        firstPage.Items.Select(item => item.Id).Should().Equal(equalTime[0], equalTime[1], recent);
+        secondPage.Items.Select(item => item.Id).Should().Equal(oneDay, fiveDays, unknownDate);
+
+        async Task<Guid> AddPageAsync(DateTime? publishedAt, int likes, ShowcaseStatus status = ShowcaseStatus.Published)
+        {
+            var seed = await ShowcaseTestData.SeedAsync(db, status, publishedAt: publishedAt);
+            var showcase = (await db.ShowcaseProjects.FindAsync(seed.ShowcaseId))!;
+            showcase.LikeCount = likes;
+            return showcase.Id;
+        }
+
+        void AddVote(Guid showcaseId, DateTime createdAt) =>
+            db.ShowcaseUpvotes.Add(new ShowcaseUpvote { ShowcaseProjectId = showcaseId, UserId = Guid.NewGuid(), CreatedAt = createdAt });
+    }
+
+    [Fact]
+    public async Task Trending_UsesFractionalSquareRootBonusForViewsFromTheCurrentUtcDay()
+    {
+        await using var db = ShowcaseTestData.NewContext();
+        var now = new DateTime(2026, 11, 6, 12, 0, 0, DateTimeKind.Utc);
+        var today = DateOnly.FromDateTime(now);
+        var viewed = await AddPageAsync(8, 5);
+        var priorViews = await AddPageAsync(7, 6);
+        var leading = await AddPageAsync(6, 7);
+        AddViews(viewed, today, 9);
+        AddViews(priorViews, today.AddDays(-1), 4);
+        AddViews(priorViews, today.AddDays(1), 4);
+        await db.SaveChangesAsync();
+
+        var handler = Handler(db, now);
+        var firstPage = (await handler.HandleAsync(new() { Sort = "trending", PageSize = 2 })).Value;
+        var secondPage = (await handler.HandleAsync(new() { Sort = "trending", PageSize = 2, Page = 2 })).Value;
+
+        // The three scores are 7, 6.5 and 6. The fractional bonus must survive paging and sorting.
+        firstPage.Items.Select(item => item.Id).Should().Equal(leading, viewed);
+        secondPage.Items.Select(item => item.Id).Should().Equal(priorViews);
+
+        async Task<Guid> AddPageAsync(int daysOld, int likes)
+        {
+            var seed = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published, publishedAt: now.AddDays(-daysOld));
+            (await db.ShowcaseProjects.FindAsync(seed.ShowcaseId))!.LikeCount = likes;
+            return seed.ShowcaseId;
+        }
+
+        void AddViews(Guid showcaseId, DateOnly date, int count)
+        {
+            db.ShowcaseViewsDaily.AddRange(Enumerable.Range(0, count).Select(_ => new ShowcaseViewDaily
+            {
+                ShowcaseProjectId = showcaseId,
+                UserId = Guid.NewGuid(),
+                ViewDateUtc = date
+            }));
+        }
+    }
+
+    [Fact]
+    public async Task LaunchPeriods_FilterBeforePaging_AndTopThisWeekUsesPopularityInTheLastSevenDays()
+    {
+        await using var db = ShowcaseTestData.NewContext();
+        var now = new DateTime(2026, 11, 11, 12, 0, 0, DateTimeKind.Utc);
+        var monday = new DateTime(2026, 11, 9, 0, 0, 0, DateTimeKind.Utc);
+        var previousMonday = monday.AddDays(-7);
+        await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published, publishedAt: previousMonday.AddTicks(-10));
+        var lastMonday = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published, publishedAt: previousMonday);
+        var lastSunday = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published, publishedAt: monday.AddTicks(-10));
+        var thisMonday = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published, publishedAt: monday);
+        var today = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published, publishedAt: now);
+        await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published, publishedAt: now.AddMinutes(1));
+        (await db.ShowcaseProjects.FindAsync(lastSunday.ShowcaseId))!.LikeCount = 999;
+        (await db.ShowcaseProjects.FindAsync(thisMonday.ShowcaseId))!.LikeCount = 20;
+        (await db.ShowcaseProjects.FindAsync(thisMonday.ShowcaseId))!.IsFeatured = true;
+        await db.SaveChangesAsync();
+        var handler = Handler(db, now);
+        var current = await handler.HandleAsync(new() { Period = "thisWeek" });
+        current.Value.Items.Select(item => item.Id).Should().Equal(today.ShowcaseId, thisMonday.ShowcaseId);
+        var previous = await handler.HandleAsync(new() { Period = "lastWeek" });
+        previous.Value.Items.Select(item => item.Id).Should().Equal(lastSunday.ShowcaseId, lastMonday.ShowcaseId);
+        var top = await handler.HandleAsync(new() { Period = "topThisWeek", PageSize = 1 });
+        top.Value.TotalItems.Should().Be(3);
+        top.Value.Items.Should().ContainSingle().Which.Id.Should().Be(lastSunday.ShowcaseId);
+        (await handler.HandleAsync(new() { Period = "topThisWeek", PageSize = 1, Page = 2 }))
+            .Value.Items.Single().Id.Should().Be(thisMonday.ShowcaseId);
+        (await handler.HandleAsync(new() { Period = "thisWeek", Featured = true }))
+            .Value.Items.Single().Id.Should().Be(thisMonday.ShowcaseId);
+        (await handler.HandleAsync(new())).Value.TotalItems.Should().Be(6);
+    }
+
+    [Fact]
+    public async Task EarlierPeriod_ReturnsOnlyProjectsPublishedBeforeLastWeek_NewestFirst()
+    {
+        await using var db = ShowcaseTestData.NewContext();
+        var now = new DateTime(2026, 11, 11, 12, 0, 0, DateTimeKind.Utc);
+        var previousMonday = new DateTime(2026, 11, 2, 0, 0, 0, DateTimeKind.Utc);
+        var oldest = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published, publishedAt: previousMonday.AddDays(-30));
+        var older = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published, publishedAt: previousMonday.AddTicks(-10));
+        await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published, publishedAt: previousMonday);
+        await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published, publishedAt: now);
+        await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Draft, publishedAt: null);
+
+        var result = await Handler(db, now).HandleAsync(new() { Period = "earlier" });
+
+        result.Value.Items.Select(item => item.Id).Should().Equal(older.ShowcaseId, oldest.ShowcaseId);
+        result.Value.TotalItems.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task TrendingPeriod_RanksLastSevenDaysOfActivity_RegardlessOfPublicationDate_AndOmitsIdlePages()
+    {
+        await using var db = ShowcaseTestData.NewContext();
+        var now = new DateTime(2026, 11, 11, 12, 0, 0, DateTimeKind.Utc);
+        var oldButBusy = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published, publishedAt: now.AddDays(-90));
+        var newButQuiet = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published, publishedAt: now.AddDays(-1));
+        var staleActivity = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published, publishedAt: now.AddDays(-30));
+        await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published, publishedAt: now.AddDays(-2));
+        // 2 upvotes (6) + 1 comment (2) = 8 points for the old page; one view = 1 point for the new page.
+        foreach (var offset in new[] { 1, 3 })
+            db.ShowcaseUpvotes.Add(new ShowcaseUpvote { ShowcaseProjectId = oldButBusy.ShowcaseId, UserId = Guid.NewGuid(), CreatedAt = now.AddDays(-offset) });
+        db.ShowcaseComments.Add(new ShowcaseComment { ShowcaseProjectId = oldButBusy.ShowcaseId, AuthorUserId = Guid.NewGuid(), Content = "Nice", CreatedAt = now.AddDays(-2) });
+        db.ShowcaseViewsDaily.Add(new ShowcaseViewDaily { ShowcaseProjectId = newButQuiet.ShowcaseId, UserId = Guid.NewGuid(), ViewDateUtc = DateOnly.FromDateTime(now.AddDays(-1)) });
+        // Activity older than seven days must not count.
+        db.ShowcaseUpvotes.Add(new ShowcaseUpvote { ShowcaseProjectId = staleActivity.ShowcaseId, UserId = Guid.NewGuid(), CreatedAt = now.AddDays(-10) });
+        await db.SaveChangesAsync();
+
+        var result = await Handler(db, now).HandleAsync(new() { Period = "trending", PageSize = 5 });
+
+        result.Value.Items.Select(item => item.Id).Should().Equal(oldButBusy.ShowcaseId, newButQuiet.ShowcaseId);
+        result.Value.TotalItems.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task TopThisWeek_FallsBackToFourteenDaysOnlyWhenTheSevenDayWindowIsEmpty()
+    {
+        await using var db = ShowcaseTestData.NewContext();
+        var now = new DateTime(2026, 11, 11, 12, 0, 0, DateTimeKind.Utc);
+        var fallback = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published, publishedAt: now.AddDays(-8));
+        var tooOld = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published, publishedAt: now.AddDays(-15));
+        (await db.ShowcaseProjects.FindAsync(fallback.ShowcaseId))!.LikeCount = 1;
+        (await db.ShowcaseProjects.FindAsync(tooOld.ShowcaseId))!.LikeCount = 999;
+        await db.SaveChangesAsync();
+
+        var fallbackResult = await Handler(db, now).HandleAsync(new() { Period = "topThisWeek" });
+        fallbackResult.Value.Items.Should().ContainSingle().Which.Id.Should().Be(fallback.ShowcaseId);
+
+        var recent = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published, publishedAt: now.AddDays(-1));
+        await db.SaveChangesAsync();
+        var normalResult = await Handler(db, now).HandleAsync(new() { Period = "topThisWeek" });
+        normalResult.Value.Items.Should().ContainSingle().Which.Id.Should().Be(recent.ShowcaseId);
+    }
+
+    [Theory]
+    [InlineData(2026, 11, 9, 2026, 11, 9)]
+    [InlineData(2026, 11, 15, 2026, 11, 9)]
+    [InlineData(2027, 1, 1, 2026, 12, 28)]
+    public async Task LaunchPeriods_UseMondayUtcBoundariesAcrossWeekAndYearChanges(
+        int year, int month, int day, int startYear, int startMonth, int startDay)
+    {
+        await using var db = ShowcaseTestData.NewContext();
+        var now = new DateTime(year, month, day, 12, 0, 0, DateTimeKind.Utc);
+        var monday = new DateTime(startYear, startMonth, startDay, 0, 0, 0, DateTimeKind.Utc);
+        var current = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published, publishedAt: monday);
+        var previous = await ShowcaseTestData.SeedAsync(db, ShowcaseStatus.Published, publishedAt: monday.AddTicks(-10));
+        var handler = Handler(db, now);
+        (await handler.HandleAsync(new() { Period = "thisWeek" })).Value.Items.Should().ContainSingle().Which.Id.Should().Be(current.ShowcaseId);
+        (await handler.HandleAsync(new() { Period = "lastWeek" })).Value.Items.Should().ContainSingle().Which.Id.Should().Be(previous.ShowcaseId);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("unknown")]
+    public async Task InvalidLaunchPeriod_IsRejected(string period)
+    {
+        await using var db = ShowcaseTestData.NewContext();
+        (await Handler(db).HandleAsync(new() { Period = period })).IsFailure.Should().BeTrue();
     }
 
     [Theory]

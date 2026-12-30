@@ -87,8 +87,18 @@ internal static partial class CheckpointStatusLines
         });
     }
 
+    // Most of an item's words in a sentence: the sentence already says what the item says.
+    private const double MinimumCoveredShare = 0.6;
+
+    /// <summary>True when a sentence already says what a status item says, so the item is not listed again next to it.</summary>
+    public static bool Covers(string sentence, string itemText)
+    {
+        var own = Words(itemText);
+        return own.Count > 0 && Words(sentence).Count(own.Contains) >= MinimumCoveredShare * own.Count;
+    }
+
     private static HashSet<string> Words(string text) =>
-        EHub.Application.Features.Mentoring.TrainedRanking.MentorRankingFeatures.Normalize(text)
+        EHub.Application.Features.Mentoring.Evidence.MentorEvidenceText.Normalize(text)
             .Split([' ', ',', '.', ':', ';', '(', ')', '-', '/', '"'], StringSplitOptions.RemoveEmptyEntries)
             .Where(word => word.Length > MinimumWordLength && !CommonWords.Contains(word))
             .ToHashSet(StringComparer.Ordinal);
@@ -154,8 +164,8 @@ internal static partial class CheckpointStatusLines
 
     // A short table row whose second column is a status: "Market Research Completed Problem validated". English only:
     // Vietnamese "hoàn thành" inside a row is ordinary prose ("Đo lường hiệu quả thay vì chỉ hoàn thành khóa học").
-    [GeneratedRegex(@"^(?<item>\p{L}[^:]{1,40}?)\s+(?<status>completed|in progress|pending|done)\b\s*(?<text>.*)$",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?<item>\p{L}[^:]{1,40}?)\s+(?<status>Completed|COMPLETED|In Progress|IN PROGRESS|Pending|PENDING|Done|DONE)\b\s*(?<text>.*)$",
+        RegexOptions.CultureInvariant)]
     private static partial Regex TableRow();
 
     [GeneratedRegex(@"^(?<number>\d{1,2})[.)]\s*(?<text>\S.*)$")]

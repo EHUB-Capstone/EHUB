@@ -34,6 +34,11 @@ builder.Services.AddAuth(builder.Configuration);
 builder.Services.AddApplicationAuthorization();
 builder.Services.AddAuthRateLimiting(builder.Configuration);
 builder.Services.AddCheckpointSummaryRateLimiting(builder.Configuration);
+builder.Services.AddShowcaseCommentRateLimiting(builder.Configuration);
+builder.Services.AddShowcaseReportRateLimiting(builder.Configuration);
+builder.Services.AddShowcaseAssistantRateLimiting(builder.Configuration);
+builder.Services.AddChatRateLimiting(builder.Configuration);
+builder.Services.AddChatRealtime();
 
 // Customize Model State Binding validation response format
 builder.Services.Configure<ApiBehaviorOptions>(options =>
@@ -140,6 +145,7 @@ app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapChatRealtime();
 
 // Health Check Endpoint
 app.MapApplicationHealthChecks();

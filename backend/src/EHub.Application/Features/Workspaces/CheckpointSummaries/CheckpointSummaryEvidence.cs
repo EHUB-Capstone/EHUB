@@ -1,5 +1,5 @@
 using System.Text;
-using EHub.Application.Features.Mentoring.TrainedRanking;
+using EHub.Application.Features.Mentoring.Evidence;
 using EHub.Contracts.Workspaces;
 using EHub.Shared.Constants;
 
@@ -50,19 +50,55 @@ internal static class CheckpointSummaryEvidence
         "with", "by", "on", "its", "their"
     };
 
+    // How many of the sentences addressed to the AI are shown to the reviewer; the count says how many there were in all.
+    private const int MaximumIgnoredSentences = 6;
+
     public static WorkspaceFilePreview Preview(
         string fileText, IReadOnlyList<ChecklistItem> checklist, CheckpointSummaryTopics topics, bool littleText = false,
-        int ignoredInstructions = 0) => new()
+        int ignoredInstructions = 0, CheckpointPageLocator? pages = null, IReadOnlyList<IgnoredSentence>? ignoredSentences = null, bool inputCut = false)
     {
-        Highlights = CheckpointSummaryText.Highlights(fileText, ChecklistTerms(checklist), HighlightsPerFile)
+        var highlights = CheckpointSummaryText.Highlights(fileText, ChecklistTerms(checklist), HighlightsPerFile)
             .Select(text => CheckpointSummaryText.Clip(text, CheckpointSummaryLimits.MaxEvidenceCharacters))
-            .ToArray(),
-        Requirements = Find(fileText, checklist, topics),
-        Conflicts = CheckpointFigureConflicts.Find(fileText),
-        StatusItems = CheckpointStatusLines.Find(fileText),
-        Figures = CheckpointCrossFileFigures.Collect(fileText),
-        IgnoredInstructions = ignoredInstructions,
-        LittleText = littleText
+            .ToArray();
+        var requirements = Find(fileText, checklist, topics);
+        var conflicts = CheckpointFigureConflicts.Find(fileText);
+        var statusItems = CheckpointStatusLines.Find(fileText);
+        var located = pages is null
+            ? requirements.Select(finding => WithPage(finding, null, null)).ToArray()
+            : requirements.Select(finding =>
+            {
+                var page = pages.Locate(finding.Evidence);
+                return WithPage(finding, page, finding.Evidence is null ? null : CheckpointPageLocator.LabelFor(pages, finding.Evidence, page));
+            }).ToArray();
+        var figures = CheckpointCrossFileFigures.Collect(fileText);
+        return new WorkspaceFilePreview
+        {
+            Highlights = highlights,
+            HighlightPages = pages is null ? [] : highlights.Select(text => pages.Locate(text) ?? 0).ToArray(),
+            Requirements = located,
+            Conflicts = conflicts,
+            StatusItems = statusItems,
+            Figures = figures,
+            Weaknesses = CheckpointReviewFindings.Find(fileText, requirements, conflicts, statusItems, littleText, pages),
+            IgnoredInstructions = ignoredInstructions,
+            InputCut = inputCut,
+            IgnoredInstructionItems = (ignoredSentences ?? []).Take(MaximumIgnoredSentences).Select(sentence =>
+            {
+                var page = pages?.Locate(sentence.Text);
+                var text = CheckpointSummaryText.Clip(sentence.Text, CheckpointSummaryLimits.MaxEvidenceCharacters);
+                return new WorkspaceIgnoredInstruction
+                {
+                    Text = text, Page = page, Label = CheckpointPageLocator.LabelFor(pages, sentence.Text, page), Hidden = sentence.Hidden
+                };
+            }).ToArray(),
+            LittleText = littleText
+        };
+    }
+
+    private static WorkspaceFileRequirementFinding WithPage(WorkspaceFileRequirementFinding finding, int? page, string? label) => new()
+    {
+        Index = finding.Index, Kind = finding.Kind, Title = finding.Title, Finding = finding.Finding, Evidence = finding.Evidence,
+        EvidencePage = page, EvidenceLabel = label ?? (finding.Evidence is null ? null : CheckpointPageLocator.QuoteLabel(finding.Evidence)), Weight = finding.Weight, Assessment = finding.Assessment, Cues = finding.Cues
     };
 
     /// <summary>
@@ -91,22 +127,23 @@ internal static class CheckpointSummaryEvidence
         // Lines that are never evidence for any criterion: questions (an item of a survey, not what the team found), a
         // chart's labels read as one line, and runs of capitals (report titles, glued labels).
         var neverQuoted = sentences.Select((sentence, position) => sentence.EndsWith('?') || CheckpointSummaryText.IsLabelStrip(sentence) ||
-            CheckpointSummaryText.IsInterfaceText(sentence) ||
+            CheckpointSummaryText.IsInterfaceText(sentence) || CheckpointSummaryText.IsCoverMetadata(sentence) ||
             // "Nhóm sẽ hoàn thiện lộ trình và các phần còn lại sau" says the roadmap is not there yet.
-            CheckpointSummaryText.IsDeferral(MentorRankingFeatures.Normalize(sentence)) ||
+            CheckpointSummaryText.IsDeferral(MentorEvidenceText.Normalize(sentence)) ||
             (!prepared[position].Title && !prepared[position].Short && CheckpointSummaryText.IsMostlyCapitals(sentence))).ToArray();
         // A heading with no content under it (only table cells, or the next numbered topic) shows the file covers a topic
         // but has nothing to quote.
         var hollow = Enumerable.Range(0, sentences.Count).Select(i => prepared[i].Short && IsHollow(sentences, titles, i)).ToArray();
 
         // Accent-free affirmative text of every sentence, for the dictionary of expected things (roadmap, persona...).
-        var normalised = sentences.Select(sentence => MentorRankingFeatures.Normalize(MentorEvidenceText.Positive(sentence))).ToArray();
+        var normalised = sentences.Select(sentence => MentorEvidenceText.Normalize(MentorEvidenceText.Positive(sentence))).ToArray();
         // The agenda after "Table of Contents" names the sections; it is not evidence about them.
         var contents = CheckpointSummaryText.ContentsLines(sentences);
 
         // Sentences already quoted for an earlier criterion. Three criteria of one rubric (problem, research, fit) often
         // match the same intro sentence of a survey; each should show the sentence that is most about it.
-        var quoted = new HashSet<int>();
+        // A rubric criterion and a checkpoint requirement are two lists: "Startup Idea Clarity" and "Startup Idea" may show the same sentence.
+        var quotedByKind = new Dictionary<string, HashSet<int>>(StringComparer.Ordinal);
         var usedEvidence = new HashSet<string>(StringComparer.Ordinal);
         return checklist.Select(item =>
         {
@@ -118,8 +155,9 @@ internal static class CheckpointSummaryEvidence
                     Index = item.Index, Kind = item.Kind, Title = item.Title, Finding = Live, Weight = item.Weight,
                     Assessment = item.Assessment
                 };
+            if (!quotedByKind.TryGetValue(item.Kind, out var quoted)) quotedByKind[item.Kind] = quoted = new HashSet<int>();
             var terms = item.Title + ". " + item.Description;
-            var itemPairs = Pairs(MentorRankingFeatures.Normalize(terms));
+            var itemPairs = Pairs(MentorEvidenceText.Normalize(terms));
             var itemTopics = topics.Find(terms);
             // The criterion's own name ("Solution Fit") often appears only as a slide title ("SOLUTIONS"). All of its
             // longer words must be there: "BUSINESS WORKFLOW" is not about the business model.
@@ -135,16 +173,22 @@ internal static class CheckpointSummaryEvidence
             // ask for competitors is not shown by a row of the competitor table.
             var wantsProblemOnly = wanted.Contains("Problem") && !wanted.Any(ActionConcepts.Contains);
             var wantsCompetitors = wanted.Contains("Competitors");
+            // A criterion about a product that was built is not shown by a goal ("xác định MVP") or by a one-word title ("DEMO"):
+            // a slide titled only "DEMO" on a deck of pictures shows nothing the reader can check.
+            var wantsProduct = wanted.Contains("Product / demo");
             // Lines that cannot be evidence for this criterion at all: they neither score nor count as a mention. A weak quote
             // would mislead more than no quote.
             var hidden = Enumerable.Range(0, sentences.Count).Select(position => contents[position] || neverQuoted[position] ||
+                (wantsProduct && CheckpointSummaryText.IsProductPlan(normalised[position])) ||
                 (wantsProblemOnly && CheckpointSummaryText.IsRecommendation(normalised[position])) ||
                 (!wantsCompetitors && CheckpointCriterionCues.Mentions("Competitors", normalised[position]))).ToArray();
             var own = prepared.Select((sentence, position) => hidden[position] ? 0 :
                 (2.0 * sentence.Pairs.Count(itemPairs.Contains) + sentence.Topics.Count(itemTopics.Contains) +
                 ((sentence.Title || sentence.Short) && nameWords.Count > 0 && nameWords.IsSubsetOf(sentence.Words) ? 1 : 0) +
                 (sentence.Title ? 0 : 2.0 * CheckpointCriterionCues.CountMentions(wanted, normalised[position]))) *
-                (!wantsResearch && CheckpointSummaryText.IsMethodology(sentences[position]) ? MethodologyShare : 1.0)).ToArray();
+                (!wantsResearch && CheckpointSummaryText.IsMethodology(sentences[position]) ? MethodologyShare : 1.0) *
+                // "Project Name: J4U – Jobs for You" names the work; a rubric criterion about the idea is shown better by the sentence that describes it.
+                (item.Kind == CheckpointSummarySource.CriterionKind && IsShortLabelValue(sentences[position]) ? NameLineShare : 1.0)).ToArray();
 
             // A title is never quoted: it says only what the slide is about. A matching slide title lends half its weight
             // to the lines around it, nearer lines more (they say what the title promises without repeating its words).
@@ -162,7 +206,9 @@ internal static class CheckpointSummaryEvidence
             }
             var best = Enumerable.Range(0, sentences.Count)
                 .Where(i => !prepared[i].Title && total[i] > 0 && !hollow[i] && !hidden[i])
-                .OrderByDescending(i => total[i] * (quoted.Contains(i) ? RepeatedQuoteShare : 1.0))
+                // A name line ("Project Name: J4U – Jobs for You") comes after any line that describes, for a criterion about the work.
+                .OrderBy(i => item.Kind == CheckpointSummarySource.CriterionKind && IsShortLabelValue(sentences[i]) ? 1 : 0)
+                .ThenByDescending(i => total[i] * (quoted.Contains(i) ? RepeatedQuoteShare : 1.0))
                 .ThenBy(i => prepared[i].Short)
                 .ThenByDescending(i => own[i]).ThenByDescending(i => prepared[i].Words.Count(itemWords.Contains)).ThenBy(i => i)
                 .DefaultIfEmpty(-1).First();
@@ -171,7 +217,10 @@ internal static class CheckpointSummaryEvidence
             if (best >= 0 && quoted.Contains(best)) best = -1;
             if (best >= 0) quoted.Add(best);
             // How the data was collected is not a mention of the problem; it counts only for a criterion about research.
-            var cueHidden = hidden.Select((line, position) => line || (!wantsResearch && CheckpointSummaryText.IsMethodology(sentences[position]))).ToArray();
+            // A one-word title ("DEMO") still lends its weight to the lines under it when quotes are chosen, but alone it is no
+            // proof that a product exists, so it is not a mention either.
+            var cueHidden = hidden.Select((line, position) => line || (!wantsResearch && CheckpointSummaryText.IsMethodology(sentences[position])) ||
+                (wantsProduct && sentences[position].Split(' ', StringSplitOptions.RemoveEmptyEntries).Length == 1)).ToArray();
             var cues = CheckpointCriterionCues.Find(item.Title, item.Excellent ?? item.Description, sentences, normalised, cueHidden, hollow);
             // A mentioned thing is also related content: "Not found" next to "Mentioned: Target customer" contradicts itself.
             // Its sentence is quoted when there is one; a mention under a heading with nothing to quote is reported without.
@@ -180,7 +229,7 @@ internal static class CheckpointSummaryEvidence
             var cueEvidence = best >= 0 ? null
                 : cues.FirstOrDefault(cue => cue.Found && !string.IsNullOrWhiteSpace(cue.Evidence) && !usedEvidence.Contains(EvidenceKey(cue.Evidence!)))?.Evidence;
             var evidence = best >= 0
-                ? CheckpointSummaryText.Clip(WithContext(sentences, titles, best, prepared[best].Short), CheckpointSummaryLimits.MaxEvidenceCharacters)
+                ? CheckpointSummaryText.Clip(WithContext(sentences, titles, best, prepared[best].Short && !CheckpointSummaryText.IsLabelWithValue(sentences[best])), CheckpointSummaryLimits.MaxEvidenceCharacters)
                 : cueEvidence;
             if (evidence is not null) usedEvidence.Add(EvidenceKey(evidence));
             return new WorkspaceFileRequirementFinding
@@ -235,10 +284,20 @@ internal static class CheckpointSummaryEvidence
     private static string EvidenceKey(string evidence) =>
         CheckpointSummaryText.Normalize(evidence) is { Length: > EvidenceKeyCharacters } text ? text[..EvidenceKeyCharacters] : CheckpointSummaryText.Normalize(evidence);
 
-    /// <summary>A heading that no line with content follows: the next line is a table cell, a title, or missing.</summary>
+    /// <summary>
+    /// A heading that no line with content follows: the next line is a table cell, a title, or missing. A line that already
+    /// carries its value ("Group Name: J4U") is not a heading: it says something by itself, whatever follows it.
+    /// </summary>
     private static bool IsHollow(IReadOnlyList<string> sentences, bool[] titles, int position) =>
-        position + 1 >= sentences.Count || titles[position + 1] || CheckpointSummaryText.IsThin(sentences[position + 1]) ||
-        (CheckpointSummaryText.IsNumberedLabel(sentences[position]) && CheckpointSummaryText.IsNumberedLabel(sentences[position + 1]));
+        !CheckpointSummaryText.IsLabelWithValue(sentences[position]) && (position + 1 >= sentences.Count || titles[position + 1] || CheckpointSummaryText.IsThin(sentences[position + 1]) ||
+        (CheckpointSummaryText.IsNumberedLabel(sentences[position]) && CheckpointSummaryText.IsNumberedLabel(sentences[position + 1])));
+
+    private const double NameLineShare = 0.6;
+    private const int DescribingWords = 8;
+
+    /// <summary>A "Label: value" line whose value is a name or a few words, not a description.</summary>
+    private static bool IsShortLabelValue(string sentence) =>
+        CheckpointSummaryText.IsLabelWithValue(sentence) && sentence.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length < DescribingWords;
 
     /// <summary>A short line without a full stop: a heading in a report, a bullet on a slide.</summary>
     private static bool IsShortLine(string sentence) =>
@@ -249,7 +308,7 @@ internal static class CheckpointSummaryEvidence
 
     /// <summary>Accent-free words with a plural "s" removed, so "SOLUTIONS" matches "Solution".</summary>
     private static HashSet<string> Words(string text) =>
-        MentorRankingFeatures.Normalize(text)
+        MentorEvidenceText.Normalize(text)
             .Split([' ', ',', '.', ':', ';', '(', ')', '-', '/', '&', '"'], StringSplitOptions.RemoveEmptyEntries)
             .Select(word => word.Length > MinimumNameWord && word.EndsWith('s') ? word[..^1] : word)
             .ToHashSet(StringComparer.Ordinal);

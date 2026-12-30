@@ -7,5 +7,6 @@ public enum ChatMessageType
     Image,
     Link,
     System,
-    Mixed
+    Mixed,
+    Sticker
 }

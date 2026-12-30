@@ -1,52 +1,32 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, CalendarDays, Flame, MessageSquare, Rocket, Search, Sparkles } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
-import Badge from '../../components/ui/Badge';
+import { Search, SearchX, Star, X } from 'lucide-react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import Button from '../../components/ui/Button';
 import ErrorState from '../../components/ui/ErrorState';
 import Input from '../../components/ui/Input';
 import LoadingSkeleton from '../../components/ui/LoadingSkeleton';
+import PageHeader from '../../components/ui/PageHeader';
 import { showcaseApi } from '../../api/showcaseApi';
+import { useAuthContext } from '../../context/AuthContext';
 import type { GetShowcasesRequest, ShowcaseCardDto } from '../../types/showcase';
 import { SHOWCASE_STAGES, stageLabel } from '../../utils/showcase';
-import { discoveryPages, discoveryRequest } from '../../utils/showcaseDiscovery';
+import { discoveryPages, discoveryRequest, SHOWCASE_DISCOVER_OPTIONS } from '../../utils/showcaseDiscovery';
 import { parseApiError } from '../../utils/apiError';
-import { cn } from '../../utils/cn';
+import FeatureCurator from './components/FeatureCurator';
+import ProjectSummaryRow from './components/ProjectSummaryRow';
+import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
 
-const selectClass = 'h-10 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-body text-slate-900 transition-colors hover:border-slate-400 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary/30';
-const stageTone = (stage: ShowcaseCardDto['developmentStage']) =>
-  ({ Idea: 'neutral', Mvp: 'success', Beta: 'info', Launched: 'warning' } as const)[stage];
-
-function ProjectMark({ project, size = 'card' }: { project: ShowcaseCardDto; size?: 'card' | 'compact' }) {
-  const dimensions = size === 'card' ? 'h-16 w-16 rounded-2xl' : 'h-11 w-11 rounded-xl';
-  return <div className={cn('flex shrink-0 items-center justify-center overflow-hidden border border-secondary-100 bg-secondary-50', dimensions)}>
-    {project.logoUrl
-      ? <img src={project.logoUrl} alt={`${project.projectName} logo`} className="h-full w-full object-contain p-1" />
-      : <span className={cn('font-semibold tracking-tight text-secondary', size === 'card' ? 'text-heading' : 'text-body')}>{project.projectName.slice(0, 2).toUpperCase()}</span>}
-  </div>;
-}
-
-function ProjectSignals({ project }: { project: ShowcaseCardDto }) {
-  if (project.likeCount === 0 && project.commentCount === 0) return null;
-  return <span className="inline-flex items-center gap-3 text-caption text-slate-500">
-    {project.likeCount > 0 && <span className="inline-flex items-center gap-1"><Flame className="h-3.5 w-3.5" aria-hidden="true" />{project.likeCount} interested</span>}
-    {project.commentCount > 0 && <span className="inline-flex items-center gap-1"><MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />{project.commentCount} comments</span>}
-  </span>;
-}
-
-function ProjectCard({ project }: { project: ShowcaseCardDto }) {
-  return <article className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-card transition-all duration-300 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-elevated has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/40">
-    <div className="flex items-start gap-3">
-      <ProjectMark project={project} />
-      <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><Badge size="sm" variant={stageTone(project.developmentStage)}>{stageLabel(project.developmentStage)}</Badge>{project.publishedAt && <span className="inline-flex items-center gap-1 text-caption text-slate-500"><CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />{new Date(project.publishedAt).toLocaleDateString()}</span>}</div><h2 className="mt-2 line-clamp-1 text-subheading text-secondary">{project.projectName}</h2><p className="mt-1 line-clamp-1 text-body-sm text-slate-600">{project.teamName}</p></div>
-    </div>
-    <div className="mt-5 min-w-0 flex-1"><p className="line-clamp-3 text-body-sm leading-relaxed text-slate-600">{project.description}</p>{project.industries.length > 0 && <div className="mt-4 flex flex-wrap gap-1.5">{project.industries.slice(0, 3).map(industry => <Badge key={industry} size="sm" variant="neutral">{industry}</Badge>)}</div>}</div>
-    <div className="mt-5 flex items-center justify-between gap-3 border-t border-slate-100 pt-4"><ProjectSignals project={project} /><Link to={`/showcase/${project.id}`} className="relative z-10 inline-flex shrink-0 items-center gap-1 text-body-sm font-semibold text-primary-700 hover:text-primary-800 focus-visible:outline-none">View project <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" /></Link></div>
-  </article>;
-}
+const selectClass = 'h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-body-sm text-slate-900 transition-colors hover:border-slate-400 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-wait disabled:opacity-60 dark:border-slate-600 dark:bg-dark-surface dark:text-slate-100 dark:hover:border-slate-500';
+const sectionLimits = { featured: 30, trending: 5, thisWeek: 12, lastWeek: 12, earlier: 12, semester: 12 } as const;
+type DiscoverKind = keyof typeof sectionLimits;
+/** Archive rails page through their results; the others show a fixed number with an optional "See all". */
+const isPagedKind = (kind: DiscoverKind) => kind === 'earlier' || kind === 'semester';
+const sectionHints: Partial<Record<DiscoverKind, string>> = { get trending() { return i18n.t('showcase:showcaseGallery.trendingHint'); } };
 
 function DiscoverySearch({ keyword }: { keyword: string }) {
+  const { t } = useTranslation('showcase');
   const [, setParams] = useSearchParams();
   const [value, setValue] = useState(keyword);
   useEffect(() => {
@@ -55,46 +35,98 @@ function DiscoverySearch({ keyword }: { keyword: string }) {
       if ((current.get('q') ?? '') !== keyword) return current;
       const next = new URLSearchParams(current);
       if (value.trim()) next.set('q', value.trim()); else next.delete('q');
-      next.delete('page');
       return next;
     }, { replace: true }), 300);
     return () => window.clearTimeout(timer);
   }, [value, keyword, setParams]);
-  return <Input label="Search projects" icon={Search} value={value} maxLength={100} onChange={event => setValue(event.target.value)} placeholder="Search by project name or description..." />;
+  return <Input aria-label={t('showcaseGallery.searchProjects')} icon={Search} value={value} maxLength={100} className="h-10 text-body-sm" onChange={event => setValue(event.target.value)} placeholder={t('showcaseGallery.searchProjects2')} />;
 }
 
-function NewlyPublished() {
-  const request: GetShowcasesRequest = { sort: 'newest', page: 1, pageSize: 3 };
-  const newest = useQuery({ queryKey: ['showcase', 'newly-published'], queryFn: ({ signal }) => showcaseApi.list(request, signal), staleTime: 0 });
-  if (newest.isPending) return <div className="grid gap-4 md:grid-cols-3">{Array.from({ length: 3 }, (_, index) => <LoadingSkeleton key={index} variant="card" />)}</div>;
-  if (newest.isError || newest.data.items.length === 0) return null;
-  return <section aria-labelledby="newly-published-heading" className="mt-10"><div className="mb-5 flex flex-wrap items-end justify-between gap-3"><div><p className="text-overline font-semibold uppercase tracking-wider text-primary-700">Fresh from E-HUB</p><h2 id="newly-published-heading" className="mt-1 text-heading text-secondary">Newly published projects</h2><p className="mt-1 text-body text-slate-600"></p></div><a href="#explore-projects" className="inline-flex items-center gap-1 text-body-sm font-semibold text-primary-700 hover:underline">Explore all <ArrowRight className="h-4 w-4" aria-hidden="true" /></a></div><div className="grid gap-4 md:grid-cols-3">{newest.data.items.map(project => <ProjectCard key={project.id} project={project} />)}</div></section>;
+function requestFor(kind: DiscoverKind, base: Omit<GetShowcasesRequest, 'page' | 'pageSize' | 'featured' | 'sort' | 'period'>, pageSize: number, page = 1): GetShowcasesRequest {
+  // "Earlier products" is the archive of everything older than last week, so quiet periods never hide old work; it is the only paged rail.
+  if (kind === 'earlier') return { ...base, sort: 'newest', period: 'earlier', page, pageSize };
+  // Choosing a semester switches to its own archive: every published project of that semester, newest first, paged.
+  if (kind === 'semester') return { ...base, sort: 'newest', page, pageSize };
+  if (kind === 'featured') return { ...base, featured: true, sort: 'newest', page: 1, pageSize };
+  if (kind === 'trending') return { ...base, sort: 'newest', period: 'trending', page: 1, pageSize };
+  return { ...base, sort: 'newest', period: kind, page: 1, pageSize };
+}
+
+function ProjectSection({ kind, title, projects, total, loading, error, backTo, expanded, onSeeAll, page, totalPages, onPage }: { kind: DiscoverKind; title: string; projects: ShowcaseCardDto[]; total: number; loading: boolean; error: unknown; backTo: string; expanded: boolean; onSeeAll: () => void; page: number; totalPages: number; onPage: (page: number) => void }) {
+  const { t } = useTranslation('showcase');
+  const limit = sectionLimits[kind];
+  const paged = isPagedKind(kind);
+  const hint = sectionHints[kind];
+  return <section aria-labelledby={`${kind}-heading`} className="space-y-3">
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id={`${kind}-heading`} className="text-heading text-secondary dark:text-white">{title}</h2>{!loading && <p className="text-body-sm text-slate-500 dark:text-slate-400">{hint ?? `${total} ${total === 1 ? 'product' : 'products'}`}</p>}</div></div>
+    {loading ? <div className="space-y-3" role="status" aria-label={t('showcaseGallery.loading', { title })}>{Array.from({ length: Math.min(limit, 3) }, (_, index) => <LoadingSkeleton key={index} variant="card" className="h-28" />)}</div>
+      : error ? <ErrorState title={t('showcaseGallery.couldNotLoad', { v1: title.toLowerCase() })} message={parseApiError(error, t('featureCurator.pleaseTryAgain')).message} />
+        : projects.length > 0 ? <ol aria-label={title} className="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:divide-slate-700 dark:border-slate-700 dark:bg-dark-surface">{projects.map((project, index) => <ProjectSummaryRow key={project.id} project={project} backTo={backTo} index={(paged ? (page - 1) * limit : 0) + index + 1} />)}</ol>
+          : <p className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-8 text-body-sm text-slate-600 dark:border-slate-600 dark:bg-secondary-800 dark:text-slate-300">{t('showcaseGallery.noProductsInThisCategoryYet')}</p>}
+    {!loading && !error && !paged && kind !== 'trending' && !expanded && total > limit && <div className="flex justify-center"><Button variant="ghost-primary" size="sm" onClick={onSeeAll}>{t('showcaseGallery.seeAllOf', { title })}</Button></div>}
+    {!loading && !error && paged && totalPages > 1 && <nav aria-label={`${title} pages`} className="flex flex-wrap items-center justify-center gap-1">
+      <Button variant="ghost-primary" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>{t('common:actions.previous')}</Button>
+      {discoveryPages(page, totalPages).map(number => <Button key={number} variant={number === page ? 'secondary' : 'ghost-primary'} size="sm" aria-current={number === page ? 'page' : undefined} onClick={() => onPage(number)}>{number}</Button>)}
+      <Button variant="ghost-primary" size="sm" disabled={page >= totalPages} onClick={() => onPage(page + 1)}>{t('common:actions.next')}</Button>
+    </nav>}
+  </section>;
 }
 
 export default function ShowcaseGallery(): React.ReactElement {
+  const { t } = useTranslation('showcase');
   const [params, setParams] = useSearchParams();
+  const { user } = useAuthContext();
+  const location = useLocation();
+  const backTo = `${location.pathname}${location.search}`;
   const request = discoveryRequest(params);
   const keyword = params.get('q') ?? '';
+  // With a semester chosen the weekly rails make no sense, so the page shows that semester's own archive instead.
+  const semesterMode = Boolean(request.semesterId);
   const [searchReset, setSearchReset] = useState(0);
-  const gallery = useQuery({ queryKey: ['showcase', 'discovery', request], queryFn: ({ signal }) => showcaseApi.list(request, signal), staleTime: 0 });
+  const normalizedRole = String(user?.role ?? '').toUpperCase();
+  const isAdmin = normalizedRole === 'ADMIN';
+  const canCurate = isAdmin || normalizedRole === 'LECTURER';
+  const [curating, setCurating] = useState(false);
+  const base: Omit<GetShowcasesRequest, 'page' | 'pageSize' | 'featured' | 'sort' | 'period'> = { search: request.search, stage: request.stage, industry: request.industry, semesterId: request.semesterId };
   const options = useQuery({ queryKey: ['showcase', 'filter-options'], queryFn: ({ signal }) => showcaseApi.getFilterOptions(signal), staleTime: 0 });
+  const semesterLabel = options.data?.semesters.find(item => item.id === request.semesterId)?.code || 'selected semester';
+  const discoverOptions: ReadonlyArray<{ value: string; label: string }> = semesterMode
+    ? [{ value: 'featured', label: t('showcaseGallery.featuredProducts') }, { value: 'semester', label: t('showcaseGallery.projectsIn', { semesterLabel }) }]
+    : SHOWCASE_DISCOVER_OPTIONS;
+  const selected = discoverOptions.find(option => option.value === params.get('discover'))?.value as DiscoverKind | undefined;
+  const pageSize = (kind: DiscoverKind) => selected === kind && !isPagedKind(kind) ? 50 : sectionLimits[kind];
+  const rail = (kind: DiscoverKind, enabled: boolean, page = 1) => ({ queryKey: ['showcase', 'discovery', user?.id, user?.role, kind, base, pageSize(kind), page], queryFn: ({ signal }: { signal: AbortSignal }) => showcaseApi.list(requestFor(kind, base, pageSize(kind), page), signal), staleTime: 0, enabled });
+  const featured = useQuery(rail('featured', true));
+  const trending = useQuery(rail('trending', !semesterMode));
+  const thisWeek = useQuery(rail('thisWeek', !semesterMode));
+  const lastWeek = useQuery(rail('lastWeek', !semesterMode));
+  const earlierProjects = useQuery({ ...rail('earlier', !semesterMode, request.page), placeholderData: previous => previous });
+  const semesterProjects = useQuery({ ...rail('semester', semesterMode, request.page), placeholderData: previous => previous });
+  // A project already in "Trending now" is not repeated in either weekly rail. Featured is a curated pin and may repeat.
+  const trendingProjects = trending.data?.items ?? [];
+  const trendingIds = new Set(trendingProjects.map(project => project.id));
+  const withoutTrending = (projects: ShowcaseCardDto[]) => projects.filter(project => !trendingIds.has(project.id));
+  const totalWithoutTrending = (page: typeof thisWeek.data) => Math.max(0, (page?.totalItems ?? 0) - (page?.items.filter(project => trendingIds.has(project.id)).length ?? 0));
+  const sections = [
+    { kind: 'trending' as const, title: t('showcaseGallery.trendingNow'), query: trending, projects: trendingProjects, total: trending.data?.totalItems ?? 0 },
+    { kind: 'featured' as const, title: t('showcaseGallery.featuredProducts'), query: featured, projects: featured.data?.items ?? [], total: featured.data?.totalItems ?? 0 },
+    { kind: 'thisWeek' as const, title: t('showcaseGallery.thisWeekSProducts'), query: thisWeek, projects: withoutTrending(thisWeek.data?.items ?? []), total: totalWithoutTrending(thisWeek.data) },
+    { kind: 'lastWeek' as const, title: t('showcaseGallery.lastWeekSProducts'), query: lastWeek, projects: withoutTrending(lastWeek.data?.items ?? []), total: totalWithoutTrending(lastWeek.data) },
+    { kind: 'earlier' as const, title: t('showcaseGallery.earlierProducts'), query: earlierProjects, projects: earlierProjects.data?.items ?? [], total: earlierProjects.data?.totalItems ?? 0 },
+    { kind: 'semester' as const, title: t('showcaseGallery.projectsIn', { semesterLabel }), query: semesterProjects, projects: semesterProjects.data?.items ?? [], total: semesterProjects.data?.totalItems ?? 0 },
+  ].filter(section => semesterMode ? section.kind === 'featured' || section.kind === 'semester' : section.kind !== 'semester');
+  const availableSections = sections.filter(section => section.query.isPending || section.projects.length > 0);
+  const visibleSelected = selected;
+  const visibleSections = availableSections.filter(section => !visibleSelected || section.kind === visibleSelected);
+  const activeFilters = [request.search && { key: 'q', label: `“${request.search}”` }, request.stage && { key: 'stage', label: stageLabel(request.stage) }, request.industry && { key: 'industry', label: request.industry }, request.semesterId && { key: 'semesterId', label: semesterLabel === 'selected semester' ? t('showcaseGallery.selectedSemester') : semesterLabel }].filter((filter): filter is { key: string; label: string } => Boolean(filter));
   const updateParam = (key: string, value: string) => setParams(current => { const next = new URLSearchParams(current); if (value) next.set(key, value); else next.delete(key); if (key !== 'page') next.delete('page'); return next; });
-  const clearFilters = () => { setSearchReset(current => current + 1); setParams(current => { const next = new URLSearchParams(current); for (const key of ['q', 'stage', 'industry', 'semesterId', 'page']) next.delete(key); return next; }); };
-  const items = gallery.data?.items ?? [];
-  const totalPages = gallery.data?.totalPages ?? 0;
-  const page = request.page ?? 1;
-  const hasFilters = Boolean(request.search || request.stage || request.industry || request.semesterId);
-  const selectOptions = (label: string, key: string, value: string, choices: ReadonlyArray<{ value: string; label: string }>) => <label><span className="mb-1.5 block text-body-sm font-semibold text-secondary">{label}</span><select className={selectClass} value={value} onChange={event => updateParam(key, event.target.value)} disabled={options.isPending && key !== 'stage'}><option value="">All</option>{value && !choices.some(choice => choice.value === value) && <option value={value}>{key === 'semesterId' ? 'Selected semester' : value}</option>}{choices.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}</select></label>;
-
-  return <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-    <section className="relative overflow-hidden rounded-3xl bg-secondary px-6 py-10 text-white shadow-elevated sm:px-10 sm:py-14"><div aria-hidden="true" className="absolute -right-10 -top-10 h-48 w-48 rounded-full border-[24px] border-white/10" /><div aria-hidden="true" className="absolute bottom-0 right-28 h-20 w-20 rounded-t-full bg-primary/90" /><div className="relative max-w-3xl"><div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-caption font-semibold"><Rocket className="h-3.5 w-3.5" aria-hidden="true" />STUDENT STARTUP SHOWCASE</div><h1 className="mt-5 text-display tracking-tight">Discover what students are building next.</h1><p className="mt-4 max-w-2xl text-body-lg leading-relaxed text-white/80">Explore approved student projects, from early ideas to launched products, and learn from the people building them.</p><a href="#explore-projects" className="mt-7 inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-body font-semibold text-white shadow-sm transition-colors hover:bg-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-secondary">Explore projects <ArrowRight className="h-4 w-4" aria-hidden="true" /></a></div></section>
-    <NewlyPublished />
-    <section id="explore-projects" aria-labelledby="explore-projects-heading" className="scroll-mt-6 mt-12 border-t border-slate-200 pt-10"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-overline font-semibold uppercase tracking-wider text-primary-700">Project directory</p><h2 id="explore-projects-heading" className="mt-1 text-heading text-secondary">Explore all projects</h2><p className="mt-1 text-body text-slate-600"></p></div><div className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-body-sm text-slate-600"><Sparkles className="h-4 w-4 text-primary-700" aria-hidden="true" /><span>{gallery.isSuccess ? `${gallery.data.totalItems} published projects` : 'Published projects'}</span></div></div>
-      <div className="mt-6 grid gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))] lg:p-5"><div className="sm:col-span-2 lg:col-span-1"><DiscoverySearch key={`${keyword}-${searchReset}`} keyword={keyword} /></div>{selectOptions('Stage', 'stage', request.stage ?? '', SHOWCASE_STAGES)}{selectOptions('Industry', 'industry', request.industry ?? '', (options.data?.industries ?? []).map(value => ({ value, label: value })))}{selectOptions('Semester', 'semesterId', request.semesterId ?? '', (options.data?.semesters ?? []).map(semester => ({ value: semester.id, label: semester.code || semester.name })))}</div>
-      {options.isError && <div className="mt-3 flex flex-wrap items-center gap-2 text-body-sm text-slate-600" role="alert"><span>Could not load filter options.</span><Button variant="outline" size="sm" onClick={() => { void options.refetch(); }}>Retry filters</Button></div>}
-      <div className="mt-5 flex items-center gap-2"><p aria-live="polite" className="text-body-sm font-semibold text-secondary">{gallery.isSuccess ? `${gallery.data.totalItems} ${gallery.data.totalItems === 1 ? 'project' : 'projects'}` : gallery.isPending ? 'Loading projects…' : 'Projects unavailable'}</p>{hasFilters && <Button variant="ghost-primary" size="sm" onClick={clearFilters}>Clear filters</Button>}</div>
-      {gallery.isPending ? <section className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label="Loading projects">{Array.from({ length: 6 }, (_, index) => <LoadingSkeleton key={index} variant="card" />)}</section> : gallery.isError ? <div className="mt-5"><ErrorState title="Could not load projects" message={parseApiError(gallery.error, 'Please try loading projects again.').message} onRetry={() => { void gallery.refetch(); }} /></div> : items.length > 0 ? <section aria-label="Published projects" className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">{items.map(project => <ProjectCard key={project.id} project={project} />)}</section> : <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-card"><h3 className="text-subheading text-secondary">{page > 1 ? 'No projects on this page' : hasFilters ? 'No matching projects found' : 'No published projects yet'}</h3><p className="mt-1 text-body-sm text-slate-600">{hasFilters ? 'Try another search or clear the filters.' : 'Approved showcases will appear here.'}</p>{page > 1 ? <Button variant="outline" size="sm" className="mt-3" onClick={() => updateParam('page', '1')}>Back to first page</Button> : hasFilters && <Button variant="ghost-primary" size="sm" onClick={clearFilters}>Clear filters</Button>}</section>}
-      {gallery.isSuccess && totalPages > 1 && page <= totalPages && <nav aria-label="Pagination" className="mt-8 flex flex-wrap items-center justify-center gap-2"><Button variant="outline" size="sm" disabled={page === 1} onClick={() => updateParam('page', String(page - 1))}>Previous</Button>{discoveryPages(page, totalPages).map(number => <Button key={number} variant={number === page ? 'primary' : 'outline'} size="sm" aria-current={number === page ? 'page' : undefined} onClick={() => updateParam('page', String(number))}>{number}</Button>)}<span className="text-caption text-slate-600">Page {page} of {totalPages}</span><Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => updateParam('page', String(page + 1))}>Next</Button></nav>}
-    </section>
+  const clearFilters = () => { setSearchReset(value => value + 1); setParams(current => { const next = new URLSearchParams(current); for (const key of ['q', 'stage', 'industry', 'semesterId', 'discover', 'period', 'page']) next.delete(key); return next; }); };
+  const selectOptions = (label: string, key: string, value: string, choices: ReadonlyArray<{ value: string; label: string }>, disabled = options.isPending) => <label className="min-w-0"><span className="sr-only">{label}</span><select aria-label={label} className={selectClass} value={value} onChange={event => updateParam(key, event.target.value)} disabled={disabled}><option value="">{key === 'industry' ? t('showcaseGallery.allIndustries') : t('showcaseGallery.allS', { v1: label.toLowerCase() })}</option>{choices.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}</select></label>;
+  return <main className="mx-auto max-w-[88rem] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+    <PageHeader title={t('showcaseGallery.projectShowcase')} subtitle={t('showcaseGallery.discoverWhatStudentTeamsAreBuilding')} className="mb-6" action={canCurate ? { label: curating ? t('showcaseGallery.done') : t('showcaseGallery.selectFeatured'), icon: Star, variant: curating ? 'secondary' : 'outline', onClick: () => setCurating(value => !value) } : undefined} />
+    <section aria-label={t('showcaseGallery.searchAndFilterProjects')} className="sticky top-16 z-20 rounded-2xl border border-slate-200 bg-white p-3 shadow-card dark:border-slate-700 dark:bg-dark-surface"><div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(18rem,2fr)_repeat(4,minmax(0,1fr))]"><div className="min-w-0 sm:col-span-2 lg:col-span-1"><DiscoverySearch key={`${keyword}-${searchReset}`} keyword={keyword} /></div><label className="min-w-0"><span className="sr-only">{t('showcaseGallery.discover')}</span><select aria-label={t('showcaseGallery.discover')} className={selectClass} value={visibleSelected ?? ''} onChange={event => updateParam('discover', event.target.value)}><option value="">{t('showcaseGallery.allProductCategories')}</option>{discoverOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>{selectOptions('Stage', 'stage', request.stage ?? '', SHOWCASE_STAGES, false)}{selectOptions('Industry', 'industry', request.industry ?? '', (options.data?.industries ?? []).map(value => ({ value, label: value })))}{selectOptions('Semester', 'semesterId', request.semesterId ?? '', (options.data?.semesters ?? []).map(item => ({ value: item.id, label: `${item.code || item.name} (${item.projectCount})` })))}</div></section>
+    {options.isError && <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 text-body-sm text-slate-600 dark:border-slate-700 dark:bg-dark-surface dark:text-slate-300"><p>{t('showcaseGallery.couldNotLoadIndustryAndSemester')}</p><Button variant="outline" size="sm" onClick={() => { void options.refetch(); }}>{t('showcaseGallery.retryFilters')}</Button></div>}
+    {canCurate && curating && <div className="mt-6"><FeatureCurator isAdmin={isAdmin} search={request.search} stage={request.stage} /></div>}
+    <div className={curating && canCurate ? 'hidden' : 'mt-6'}><section className="space-y-8">{activeFilters.length > 0 && <div className="flex flex-wrap items-center gap-2">{activeFilters.map(filter => <span key={filter.key} className="inline-flex items-center rounded-full border border-primary-200 bg-primary-50 pl-3 text-caption font-semibold text-primary-800 dark:border-primary-700 dark:bg-primary-900/30 dark:text-primary-200">{filter.label}<button type="button" aria-label={t('showcaseGallery.removeFilter', { label: filter.label })} onClick={() => updateParam(filter.key, '')} className="ml-1 flex h-9 w-9 items-center justify-center rounded-full hover:bg-primary-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:hover:bg-primary-800"><X className="h-3.5 w-3.5" aria-hidden="true" /></button></span>)}<Button variant="ghost-primary" size="sm" onClick={clearFilters}>{t('showcaseGallery.clearFilters')}</Button></div>}{visibleSections.map(section => <ProjectSection key={section.kind} kind={section.kind} title={section.title} projects={section.projects} total={section.total} loading={section.query.isPending} error={section.query.error} backTo={backTo} expanded={visibleSelected === section.kind} onSeeAll={() => updateParam('discover', section.kind)} page={request.page} totalPages={section.query.data?.totalPages ?? 1} onPage={value => { updateParam('page', value > 1 ? String(value) : ''); window.scrollTo({ top: 0 }); }} />)}{!sections.some(section => section.query.isPending) && visibleSections.length === 0 && <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-14 text-center dark:border-slate-600 dark:bg-secondary-800"><SearchX className="h-8 w-8 text-primary-700 dark:text-primary-300" aria-hidden="true" /><h2 className="mt-4 text-subheading text-secondary dark:text-white">{t('showcaseGallery.noMatchingProductsFound')}</h2><p className="mt-1 text-body-sm text-slate-600 dark:text-slate-300">{t('showcaseGallery.tryAnotherSearchOrClearThe')}</p></div>}</section></div>
   </main>;
 }

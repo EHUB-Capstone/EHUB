@@ -17,6 +17,14 @@ public class ChatGroup : AuditableEntity
     public ChatGroupType GroupType { get; set; } = ChatGroupType.CustomGroup;
     public bool IsReadOnly { get; set; }
 
+    /// <summary>
+    /// UTC time of the newest message in the group. The writer sets it in the same SaveChanges that
+    /// adds the message. The DbContext stamps <see cref="ChatMessage.CreatedAt"/> at save time, so this
+    /// value can precede it by milliseconds; readers therefore use it only to order the group list and
+    /// as a cheap gate before counting unread, never as an exact match for a message.
+    /// </summary>
+    public DateTime? LastMessageAt { get; set; }
+
     public Guid CreatedById { get; set; }
     public virtual User Creator { get; set; } = null!;
 

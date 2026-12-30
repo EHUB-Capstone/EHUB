@@ -25,6 +25,7 @@ public interface IApplicationDbContext
     DbSet<MentorImportSession> MentorImportSessions { get; }
     DbSet<MentorImportDraft> MentorImportDrafts { get; }
     DbSet<MentorAllocationSession> MentorAllocationSessions { get; }
+    DbSet<MentorAllocationJob> MentorAllocationJobs { get; }
     DbSet<OutboxMessage> OutboxMessages { get; }
     DbSet<Student> Students { get; }
     DbSet<ClassStudent> ClassStudents { get; }
@@ -51,7 +52,10 @@ public interface IApplicationDbContext
     DbSet<SubmissionLink> SubmissionLinks { get; }
     DbSet<SubmissionRequirementContent> SubmissionRequirementContents { get; }
     DbSet<SubmissionFeedback> SubmissionFeedbacks { get; }
+    DbSet<TechnicalReviewTemplate> TechnicalReviewTemplates { get; }
     DbSet<SubmissionFileSummary> SubmissionFileSummaries { get; }
+    DbSet<CheckpointReviewMarker> CheckpointReviewMarkers { get; }
+    DbSet<CheckpointSummaryFeedback> CheckpointSummaryFeedbacks { get; }
     DbSet<Rubric> Rubrics { get; }
     DbSet<RubricCriterion> RubricCriteria { get; }
     DbSet<Evaluation> Evaluations { get; }
@@ -94,9 +98,18 @@ public interface IApplicationDbContext
     DbSet<ProductFeedback> ProductFeedbacks { get; }
     DbSet<ProductFeedbackAttachment> ProductFeedbackAttachments { get; }
     DbSet<ShowcaseProject> ShowcaseProjects { get; }
+    DbSet<ShowcaseComment> ShowcaseComments { get; }
+    DbSet<ShowcaseReport> ShowcaseReports { get; }
+    DbSet<ShowcaseModerationRule> ShowcaseModerationRules { get; }
+    DbSet<ShowcaseViolationCategoryDefinition> ShowcaseViolationCategories { get; }
+    DbSet<ShowcaseModerationRuleProposal> ShowcaseModerationRuleProposals { get; }
+    DbSet<ShowcaseModerationScan> ShowcaseModerationScans { get; }
+    DbSet<ShowcaseUpvote> ShowcaseUpvotes { get; }
+    DbSet<ShowcaseViewDaily> ShowcaseViewsDaily { get; }
     DbSet<ShowcaseLink> ShowcaseLinks { get; }
     DbSet<ShowcaseMedia> ShowcaseMedia { get; }
     DbSet<ShowcaseReviewHistory> ShowcaseReviewHistories { get; }
+    DbSet<ShowcaseAssistantUserKey> ShowcaseAssistantUserKeys { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     void ClearChanges();

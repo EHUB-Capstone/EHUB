@@ -67,6 +67,8 @@ public sealed class ShowcaseDto
     public bool ShowTeamMembers { get; init; }
     public string? ReviewNote { get; init; }
     public DateTime? PublishedAt { get; init; }
+    public bool IsFeatured { get; init; }
+    public DateTime? FeaturedAt { get; init; }
     public int ViewCount { get; init; }
     public int LikeCount { get; init; }
     public int CommentCount { get; init; }
@@ -101,6 +103,8 @@ public sealed class ShowcaseModerationItemDto
     public string ClassCode { get; init; } = string.Empty;
     public string? ReviewNote { get; init; }
     public DateTime? PublishedAt { get; init; }
+    public bool IsFeatured { get; init; }
+    public DateTime? FeaturedAt { get; init; }
     public DateTime SubmittedOrUpdatedAt { get; init; }
 }
 
@@ -128,15 +132,45 @@ public sealed class ShowcaseHistoryDto
     public DateTime CreatedAt { get; init; }
 }
 
+/// <summary>One reviewer's published evaluation of the project, shown to reviewers as reference only.</summary>
+public sealed class ShowcaseReferenceEvaluationDto
+{
+    public string EvaluatorRole { get; init; } = string.Empty;
+    public string Status { get; init; } = string.Empty;
+    public decimal TotalScore { get; init; }
+    public decimal MaxTotalScore { get; init; }
+    public string? Strengths { get; init; }
+    public string? Weaknesses { get; init; }
+    public string? Suggestions { get; init; }
+    public DateTime? PublishedAt { get; init; }
+}
+
+/// <summary>Module 1-3 data (class, semester, evaluations). Only sent to an Admin or an in-scope Lecturer.</summary>
+public sealed class ShowcaseReferenceDataDto
+{
+    public string ClassCode { get; init; } = string.Empty;
+    public ShowcaseSemesterOptionDto? Semester { get; init; }
+
+    /// <summary>Latest Published/Locked evaluation of each evaluator role for the newest project.</summary>
+    public IReadOnlyCollection<ShowcaseReferenceEvaluationDto> Evaluations { get; init; } = Array.Empty<ShowcaseReferenceEvaluationDto>();
+}
+
 public sealed class ShowcaseDetailDto
 {
     public ShowcaseDto Showcase { get; init; } = new();
     public string TeamName { get; init; } = string.Empty;
     public IReadOnlyCollection<ShowcaseTeamMemberDto> Members { get; init; } = Array.Empty<ShowcaseTeamMemberDto>();
 
+    /// <summary>Startup industries of the newest project; a public tag with no score.</summary>
+    public IReadOnlyCollection<string> Industries { get; init; } = Array.Empty<string>();
+
+    /// <summary>Reviewer-only reference data; null for every other viewer.</summary>
+    public ShowcaseReferenceDataDto? ReferenceData { get; init; }
+
     /// <summary>Review trail; empty for ordinary viewers.</summary>
     public IReadOnlyCollection<ShowcaseHistoryDto> History { get; init; } = Array.Empty<ShowcaseHistoryDto>();
     public bool IsOwner { get; init; }
+    public bool HasUpvoted { get; init; }
     public bool CanModerate { get; init; }
 }
 
@@ -151,4 +185,7 @@ public sealed class MyShowcaseEntryDto
     public string TeamName { get; init; } = string.Empty;
     public ShowcaseProfileDto Profile { get; init; } = new();
     public ShowcaseDto? Showcase { get; init; }
+
+    /// <summary>Status changes of the page, newest first, with the feedback the reviewer left.</summary>
+    public IReadOnlyCollection<ShowcaseHistoryDto> History { get; init; } = Array.Empty<ShowcaseHistoryDto>();
 }

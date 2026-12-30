@@ -45,6 +45,9 @@ public class ChatGroupMemberConfiguration : IEntityTypeConfiguration<ChatGroupMe
             .HasDefaultValue(true)
             .IsRequired();
 
+        builder.Property(m => m.LastReadAt)
+            .HasColumnName("last_read_at");
+
         // Indexes
         builder.HasIndex(m => m.ChatGroupId);
         builder.HasIndex(m => m.UserId);

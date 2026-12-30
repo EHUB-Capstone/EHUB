@@ -49,6 +49,25 @@ public sealed class ShowcaseManageHandler(
             .Where(item => lineageIds.Contains(item.ProjectLineageId))
             .ToListAsync(cancellationToken);
 
+        var showcaseIds = showcases.Select(item => item.Id).ToList();
+        // Changes where the status stayed the same are internal notes (e.g. featured removal), not for the team.
+        var histories = await context.ShowcaseReviewHistories.AsNoTracking()
+            .Where(item => showcaseIds.Contains(item.ShowcaseProjectId) && item.FromStatus != item.ToStatus)
+            .OrderByDescending(item => item.CreatedAt)
+            .Select(item => new
+            {
+                item.ShowcaseProjectId,
+                Entry = new ShowcaseHistoryDto
+                {
+                    FromStatus = item.FromStatus.ToString(),
+                    ToStatus = item.ToStatus.ToString(),
+                    Note = item.Note,
+                    ActorName = item.Actor.FullName,
+                    CreatedAt = item.CreatedAt
+                }
+            })
+            .ToListAsync(cancellationToken);
+
         IReadOnlyCollection<MyShowcaseEntryDto> entries = projects.Select(project =>
         {
             var showcase = showcases.FirstOrDefault(item => item.ProjectLineageId == project.ProjectLineageId);
@@ -60,7 +79,10 @@ public sealed class ShowcaseManageHandler(
                 TeamId = project.TeamId,
                 TeamName = project.TeamName,
                 Profile = profile,
-                Showcase = showcase is null ? null : ShowcaseMapper.ToDto(showcase, profile, canEdit: true)
+                Showcase = showcase is null ? null : ShowcaseMapper.ToDto(showcase, profile, canEdit: true),
+                History = showcase is null
+                    ? []
+                    : histories.Where(item => item.ShowcaseProjectId == showcase.Id).Select(item => item.Entry).ToArray()
             };
         }).ToArray();
 
@@ -81,6 +103,9 @@ public sealed class ShowcaseManageHandler(
             return NotFound<ShowcaseDto>();
         if (await context.ShowcaseProjects.AnyAsync(item => item.ProjectLineageId == lineageId, cancellationToken))
             return Result.Failure<ShowcaseDto>(ErrorCodes.ShowcaseAlreadyExists, "This project already has a showcase page.");
+
+        var language = await Reports.ShowcaseLanguageGuard.ValidatePageAsync(context, lineageId, request.Highlights, request.Links, cancellationToken);
+        if (language.IsFailure) return Result.Failure<ShowcaseDto>(language.Error);
 
         var showcase = new ShowcaseProject
         {
@@ -120,16 +145,18 @@ public sealed class ShowcaseManageHandler(
         if (request.RowVersion.HasValue && request.RowVersion.Value != showcase.Version)
             return Changed<ShowcaseDto>();
 
+        var language = await Reports.ShowcaseLanguageGuard.ValidatePageAsync(context, showcase.ProjectLineageId, request.Highlights, request.Links, cancellationToken);
+        if (language.IsFailure) return Result.Failure<ShowcaseDto>(language.Error);
+
         ApplyContent(showcase, request);
         var previousLinks = showcase.Links.ToList();
         context.ShowcaseLinks.RemoveRange(previousLinks);
         foreach (var link in previousLinks) showcase.Links.Remove(link);
         foreach (var link in BuildLinks(request))
         {
-            // Links carry a client-generated key, so they must be added explicitly or EF would treat them as existing rows.
+            // Links have generated keys. Adding them explicitly lets EF track the inserts and populate showcase.Links.
             link.ShowcaseProjectId = showcase.Id;
             context.ShowcaseLinks.Add(link);
-            showcase.Links.Add(link);
         }
         showcase.UpdatedBy = userId;
 

@@ -3,6 +3,7 @@ import { CalendarDays } from 'lucide-react';
 import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/style.css';
 import { checkpointDateParts } from '../../utils/checkpointDateTime';
+import { useTranslation } from 'react-i18next';
 
 interface Props {
   label: string;
@@ -11,6 +12,8 @@ interface Props {
   onChange: (value: string) => void;
   minDate?: string;
   error?: string;
+  /** Hide the date picker and edit only the time; the date part of `value` is preserved. */
+  timeOnly?: boolean;
 }
 
 const pickerStyle = {
@@ -46,7 +49,8 @@ function displayDate(value: string): string {
   return `${two(date.getDate())}/${two(date.getMonth() + 1)}/${date.getFullYear()}`;
 }
 
-export default function CheckpointDateTimeField({ label, value, defaultTime, onChange, minDate, error }: Props) {
+export default function CheckpointDateTimeField({ label, value, defaultTime, onChange, minDate, error, timeOnly = false }: Props) {
+  const { t } = useTranslation('class');
   const id = useId();
   const { date, hour, minute } = checkpointDateParts(value, defaultTime);
   const selected = parseCalendarDate(date);
@@ -69,9 +73,9 @@ export default function CheckpointDateTimeField({ label, value, defaultTime, onC
   return (
     <div className="space-y-2">
       <p className="text-sm font-semibold text-slate-700">{label}</p>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
-        <div>
-          <span className="mb-1 block text-xs font-medium text-slate-500">Date</span>
+      <div className={timeOnly ? 'flex items-end' : 'grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3'}>
+        {!timeOnly && <div>
+          <span className="mb-1 block text-xs font-medium text-slate-500">{t('checkpointDateTimeField.date')}</span>
           <button
             type="button"
             onClick={() => { setMonth(selected || minimum || new Date()); setOpen(current => !current); }}
@@ -83,15 +87,15 @@ export default function CheckpointDateTimeField({ label, value, defaultTime, onC
             <span className={selected ? '' : 'text-slate-400'}>{displayDate(date)}</span>
             <CalendarDays className="h-4 w-4 text-slate-400" />
           </button>
-        </div>
+        </div>}
         <div>
-          <span className="mb-1 block text-xs font-medium text-slate-500">Time (24-hour)</span>
+          <span className="mb-1 block text-xs font-medium text-slate-500">{t('checkpointDateTimeField.time24Hour')}</span>
           <div className="flex items-center gap-1 text-sm font-semibold text-slate-600">
             <input
-              aria-label={`${label} hour (00–23)`}
+              aria-label={t('checkpointDateTimeField.hour0023', { label })}
               inputMode="numeric"
               maxLength={2}
-              placeholder="HH"
+              placeholder={t('checkpointDateTimeField.hh')}
               value={hour}
               onFocus={event => event.target.select()}
               onChange={event => changeTime('hour', event.target.value)}
@@ -100,7 +104,7 @@ export default function CheckpointDateTimeField({ label, value, defaultTime, onC
             />
             <span aria-hidden="true">:</span>
             <input
-              aria-label={`${label} minute (00–59)`}
+              aria-label={t('checkpointDateTimeField.minute0059', { label })}
               inputMode="numeric"
               maxLength={2}
               placeholder="mm"
@@ -114,7 +118,7 @@ export default function CheckpointDateTimeField({ label, value, defaultTime, onC
         </div>
       </div>
       {error && <p role="alert" className="text-xs font-medium text-red-600">{error}</p>}
-      {open && (
+      {open && !timeOnly && (
         <div id={`${id}-calendar`} className="w-fit max-w-full rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
           <DayPicker
             mode="single"

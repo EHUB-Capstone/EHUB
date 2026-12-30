@@ -223,8 +223,22 @@ export function registerMentoringMockHandlers(mock: MockAdapter): void {
   });
   mock.onGet('/mentoring/sessions').reply(config => {
     syncState();
-    const teamId = asString(requestParams(config).teamId);
-    return ok(sessions.filter(item => (!teamId || item.teamId === teamId) && accessibleTeam(item.teamId)));
+    const params = requestParams(config);
+    const teamId = asString(params.teamId);
+    const scope = asString(params.scope) || 'all';
+    const pageIndex = Number(params.pageIndex ?? 1);
+    const pageSize = Number(params.pageSize ?? 20);
+    if (!['all', 'upcoming', 'history'].includes(scope) || !Number.isInteger(pageIndex) || pageIndex < 1 ||
+      !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 50)
+      return failure(400, 'COMMON_VALIDATION_ERROR', 'Scope, page number or page size is invalid.');
+    const now = Date.now();
+    const isUpcoming = (item: MentoringSession) => item.status === 'Scheduled' && new Date(item.endAt).getTime() >= now;
+    const visible = sessions.filter(item => (!teamId || item.teamId === teamId) && accessibleTeam(item.teamId) &&
+      (scope === 'all' || (scope === 'upcoming') === isUpcoming(item)));
+    const direction = scope === 'upcoming' ? 1 : -1;
+    const ordered = [...visible].sort((a, b) => direction * (new Date(a.startAt).getTime() - new Date(b.startAt).getTime()));
+    return ok({ items: ordered.slice((pageIndex - 1) * pageSize, pageIndex * pageSize), pageIndex, pageSize,
+      totalItems: ordered.length, totalPages: Math.ceil(ordered.length / pageSize) });
   });
   mock.onPost('/mentoring/sessions').reply(config => {
     const body = parseBody(config);

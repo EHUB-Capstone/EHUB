@@ -499,5 +499,108 @@ Giao diện hiện một ghi chú cho người xem: "This file has N sentence(s)
 - Không chặn nội dung nói về AI thông thường ("Sử dụng AI hỗ trợ cảnh báo trùng đề tài", "tích điểm, 10 điểm đổi một món").
 - Giới hạn: bộ lọc dựa trên mẫu câu, nên cách diễn đạt lạ vẫn có thể lọt; system prompt vẫn dặn mô hình coi file là dữ liệu.
 
+## Gói nâng cấp 1 (trải nghiệm giảng viên)
+
+- **Giao diện tiếng Việt:** toàn bộ thẻ AI (nhãn, trạng thái, gợi ý, thông báo lỗi) đã Việt hóa. (Đã đổi: giao diện thẻ nay bằng tiếng Anh, xem mục 3.2.1 của `AI_CHECKPOINT_SUMMARY_HANDOVER.md`; chỉ nội dung AI viết và câu trích còn tiếng Việt.)
+- **Trích dẫn có số trang, bấm là mở đúng trang:** bộ đọc PDF/PPTX giữ chữ theo từng trang hoặc slide (`ExtractedText.PageTexts`).
+  `CheckpointPageLocator` tìm trang của câu trích bằng phần đầu câu, bỏ qua khoảng trắng và dấu câu, nên vẫn khớp sau khi chữ đã
+  được nối dòng hoặc sửa âm tiết. Kết quả lưu ở `evidencePage` (mỗi tiêu chí), `highlightPages` (câu then chốt) và, ở phần tổng hợp,
+  `sourceFileId`. Giao diện hiện "Mở Slide 7" / "Mở Trang 12" và mở trình xem file đúng trang. File Word không có trang (số trang
+  phụ thuộc cách hiển thị), nên chỉ có nút "Mở file". Thử trên 4 PDF thật, file EXE201 CP1 và các file mẫu: 100% câu trích của
+  PDF/PPTX tìm được trang. Bản tóm tắt làm trước đây chưa có trang cho tới khi tóm tắt lại.
+- **Nút hành động trên từng câu trích:** "Sao chép" (kèm tên file và trang) và "Chèn vào góp ý" (đưa câu trích vào ô góp ý của
+  checkpoint, chuyển về chế độ phản hồi thường).
+- **Thời gian còn lại:** hiện "Còn khoảng N phút" khi có file đang chờ hoặc đang tóm tắt (ước lượng khoảng 1 phút mỗi file).
+- Số thứ tự tiêu chí chạy liên tục theo thứ tự hiển thị (sửa lỗi 9, 10, 11, 12, 1, 2…).
+
 Còn lại: câu hỏi chung chung do mô hình viết, cụm từ vô nghĩa của mô hình ("đào tập trung"), chữ dính nhau do PDF
 ("Logisticstích") và nhận biết các file thuộc sản phẩm khác nhau trong cùng một checkpoint.
+
+## Gói nâng cấp 2: Review Inbox (thu gọn từ Review Desk)
+
+Dành cho admin, giảng viên và mentor (sinh viên không thấy). Không còn trang riêng `/review-desk` hay mục sidebar, vì trùng với tab Overview/Checkpoint của My Classes.
+
+- **Widget "Needs a look today"** trên Dashboard của Lecturer và Mentor: tối đa 8 mục trên màn hình, xếp theo quá hạn, bản nộp mới (mới nhất trước), sắp đến hạn (48 giờ). Cửa sổ xét 14 ngày. Bấm vào mở thẳng checkpoint của nhóm (`/workspace/teams/{id}?checkpoint=N`).
+- **Nhãn "New version"** cạnh tên nhóm trong bảng tab Checkpoint của lớp (My Classes).
+- **Đã xem**: bảng `checkpoint_review_markers` (user, team, checkpoint, phiên bản đã xem), migration `AddCheckpointReviewMarkers`. Mở checkpoint của nhóm gọi `POST .../review-seen` để xóa "New version" cho riêng người xem đó.
+- **Phạm vi**: admin tất cả; giảng viên lớp mình phụ trách (chính hoặc `ClassLecturers`); mentor chỉ nhóm được gán đang hoạt động. Id lạ/không có quyền trả `WorkspaceAccessDenied`.
+- **Endpoint**: `GET /api/workspace/checkpoints/ai-summary/status`, `GET .../review-desk`, `POST .../teams/{teamId}/checkpoints/{n}/review-seen` (204).
+- **Bật/tắt theo môi trường**: toàn bộ phần này theo `CHECKPOINT_SUMMARY_PROVIDER`. Khi tắt (production), `review-desk`, `review-seen` trả `WorkspaceSummaryDisabled` (503) và `ai-summary/status` trả `enabled=false`. Frontend đọc status một lần; `false` thì widget, nhãn New version và lời gọi `review-seen` đều không xuất hiện hay không được gửi. Bảng `checkpoint_review_markers` vẫn được tạo trên production nhưng luôn rỗng.
+- **Thông báo (2.3)**: không thêm digest hằng ngày. Thông báo từng bài nộp tới giảng viên chính đã có sẵn (`SubmissionSubmitted`); giảng viên phụ và mentor xem qua widget. Có thể thêm digest sau nếu cần.
+
+## Gói nâng cấp 3: So sánh phiên bản nộp
+
+Khi nhóm nộp lại một file (cùng tên, phiên bản mới), người chấm xem được nhóm đã đổi gì so với bản trước.
+
+- **Vị trí**: khối "Thay đổi so với bản trước" trong thẻ AI của checkpoint, chỉ hiện khi AI bật và có file nộp lại. Chỉ tải khi người chấm bấm "So sánh", nên không tốn gì lúc mở trang.
+- **Cách tính (không dùng mô hình, không bịa)**: đọc lại chữ của hai bản (cùng đường làm sạch/chặn câu ra lệnh như tóm tắt), tách thành câu; câu giống hệt thì bỏ; câu được viết lại (giống từ ≥ 55%) ghép với câu cũ thành "Sửa"; còn lại là "Thêm" hoặc "Bỏ". Câu sửa mà đổi số liệu được đánh dấu "Đổi số liệu" và xếp trước. Mục "Thêm/Sửa" mở được đúng trang/slide của bản mới.
+- **Ghép file**: theo tên file (không phân biệt hoa thường). File chỉ xuất hiện từ phiên bản 2 trở đi là "File mới". Bản không đọc được (scan, có mật khẩu, mất khỏi kho) báo "không đọc được" thay vì so nửa chừng. Tối đa 5 file được so mỗi lần, mỗi loại hiện tối đa 8 mục.
+- **Endpoint**: `GET /api/workspace/checkpoints/teams/{teamId}/checkpoints/{n}/ai-summary/changes` (chỉ Admin/Lecturer/Mentor có quyền với nhóm; sinh viên bị từ chối; giới hạn tần suất riêng theo người dùng, cùng mức với yêu cầu tóm tắt). Khi AI tắt trả `WorkspaceSummaryDisabled` (503), giao diện không hiện khối này.
+- **Không đổi schema**: không có migration; không lưu kết quả, mỗi lần so sánh đọc lại file hiện có.
+- **Giới hạn đã biết**: file đổi tên giữa hai lần nộp sẽ bị coi là file mới; so sánh theo câu nên đoạn bị chia lại câu có thể hiện thành "Thêm" + "Bỏ"; chưa so sánh được liên kết.
+
+## Gói nâng cấp 4: Nhất quán số liệu giữa các checkpoint
+
+Cảnh báo khi checkpoint hiện tại ghi một con số khác với những gì nhóm đã nộp ở checkpoint trước (ví dụ khảo sát 51 người ở CP2, 52 người ở CP3).
+
+- **Vị trí**: khối "Số liệu khác với các checkpoint trước" trong thẻ AI, tự tải khi mở thẻ (checkpoint từ số 2 trở đi, AI bật). Có câu "Đã đối chiếu số liệu với CP1, CP2: không thấy chỗ nào lệch" khi không có gì; file của checkpoint trước chưa có số liệu được nêu tên thay vì bỏ qua âm thầm.
+- **Cách tính (không dùng mô hình, không tải lại file)**: dùng lại các câu có số liệu mà bản xem nhanh/tóm tắt đã lưu cho từng file (bản mới nhất của mỗi file). So checkpoint hiện tại lần lượt với từng checkpoint trước bằng bộ so sánh số liệu giữa các file (quy mô mẫu và phần trăm cùng nội dung). Không báo lại chỗ hai checkpoint cũ lệch nhau, và không báo chỗ lệch ngay trong checkpoint hiện tại (đã có mục riêng). Tối đa 6 cảnh báo.
+- **Endpoint**: `GET /api/workspace/checkpoints/teams/{teamId}/checkpoints/{n}/ai-summary/figure-history` (Admin/Lecturer/Mentor có quyền với nhóm; sinh viên bị từ chối; AI tắt trả 503).
+- **Không đổi schema**, không lưu kết quả.
+- **Giới hạn đã biết**: chỉ so được file đã có bản xem nhanh/tóm tắt; số liệu có thể đổi hợp lý giữa các checkpoint nên giao diện chỉ khuyên hỏi nhóm, không kết luận ai sai; chỉ nhận ra hai dạng số liệu (quy mô mẫu, phần trăm).
+
+## Bộ file mẫu mô phỏng PDF xuất từ công cụ thiết kế
+
+Bộ mẫu trong `tools/checkpoint-summary/benchmark` có thêm F12-F16 (`fixtures_export_quirks.py`), dựng lại các lỗi văn bản hay gặp ở bài nộp thật (slide xuất PDF, dashboard khảo sát, báo cáo thị trường). **Toàn bộ tên, số liệu và nội dung là bịa**; bài nộp thật chỉ được dùng để quan sát dạng lỗi, không được sao chép vào repo.
+
+| Mẫu | Dạng bài | Điều kiểm tra |
+|---|---|---|
+| F12 | Pitch deck song ngữ Việt/Anh | Tiêu đề lặp 3 lần, chữ Việt bị tách ở dấu thanh, đối thủ và kế hoạch nhóm phải báo NotFound |
+| F13 | Báo cáo khảo sát (48) + slide (N = 47) trong cùng checkpoint | Hai file nêu quy mô mẫu khác nhau, bảng dữ liệu mỗi ô một dòng, thẻ số liệu lặp 3 lần |
+| F14 | Báo cáo nghiên cứu thị trường A4 | Bằng chứng gián tiếp (proxy): khảo sát chỉ Partial, chưa có khách trả phí |
+| F15 | Persona và hành trình người dùng | Bảng rộng, emoji làm đầu dòng, chữ cách ký tự |
+| F16 | Bản demo gần như chỉ có hình | Vài chữ mỗi slide: không được báo Covered chỉ vì có một vài con số |
+
+Các lỗi trên được khóa bằng test xác định (không cần mô hình) trong `CheckpointSlideExportQuirksTests`: số liệu bị vẽ lặp lớp ("60,4%60,4%60,4%", "3.23 / 53.23 / 5") được gộp thành một, và chữ tách ở dấu thanh với phụ âm đầu viết hoa ("Qu ả n", "CH Ủ Đ Ộ NG") được nối lại. Chưa xử lý: từ tách sau nguyên âm có dấu ở phụ âm đầu là một chữ cái hoa ("T ự" đứng trước chữ thường, vì lẫn với nhãn như "phương án B ở trên"), từ tách sau vần đã có nguyên âm ("đi ể m"), và dấu thanh bị mất hẳn ("TÔ I" thay cho "TỐI").
+
+Lưu ý khi đọc kết quả `bench.py`: script này để mô hình tự gán Covered/Partial/NotFound, còn backend thật không làm vậy. Trạng thái từng yêu cầu do luật quyết (`CheckpointSummaryEvidence.Find`), mô hình chỉ viết phần tóm tắt, và mọi câu của mô hình phải qua `CheckpointSummaryGrounding`. Vì thế "Báo Covered sai" của benchmark là mức xấu nhất, không phải hành vi trên staging. Lớp kiểm tra thật được khóa bằng `CheckpointNoCompetitorFindingsTests`: bài không nêu đối thủ hay phân công không bị coi là có, và số tiền ("gói 99.000 đồng") không được đọc thành số người ("99.000 người").
+
+## Đo backend bằng C# và câu hỏi do luật tạo (prompt v11)
+
+- **Bộ đánh giá C# (`CheckpointPipelineEvaluation`)**: chạy bài mẫu F01-F16 qua đúng mã production, không gọi mô hình, rồi so với đáp án mẫu. Cách chạy và mốc đo
+  (tìm đúng 32/32 yêu cầu đã làm; báo "liên quan" sai 4/22 yêu cầu chưa làm) nằm trong `AI_CHECKPOINT_SUMMARY_HANDOVER.md`, mục 9. Để dùng chung đường xử lý chữ
+  với production, phần làm sạch trong `CheckpointFileText.ReadAsync` được tách thành `CheckpointFileText.Prepare`.
+- **Câu hỏi do luật tạo (`CheckpointGapQuestions`)**: với tiêu chí rubric đã được file phủ nhưng còn thiếu một dấu hiệu của mức Excellent, thêm câu hỏi cố định như
+  "Nhóm đã có hành trình khách hàng (CJM) chưa?". Câu này đứng trước câu hỏi của mô hình; tổng tối đa 2; không hỏi khi file ít chữ.
+- **`PromptVersion` lên `v11`**: lời văn prompt không đổi, nhưng các sửa chữ PDF, kiểm tra "tiền không phải số người" và câu hỏi mới chỉ áp cho bản tạo mới, nên bản `v10` được tạo lại khi người xem bấm.
+- Lần chạy cục bộ: UnitTests 141, ApplicationTests 1136, IntegrationTests 617 (kể cả test mô hình thật qwen3.5:2b), frontend 606, `npm run build` đạt.
+- **Sửa ba ca "MVP hoặc prototype" báo sai** (bộ đánh giá C#: sai từ 4/22 xuống 0/21, vẫn tìm đúng 32/32; đáp án mẫu F05 đổi NotFound → Partial vì bài có kết quả thử prototype 6/8): dòng bìa dạng nhãn ("Instructor: …") không làm bằng chứng; câu mục tiêu/kế hoạch ("xác định MVP") và tiêu đề một từ ("DEMO") không làm bằng chứng sản phẩm đã xây. Khóa bằng `CheckpointProductEvidenceTests`.
+- **Cầu dao khi Ollama sập (`CheckpointSummaryCircuitBreaker`)** và **endpoint chẩn đoán cho Admin (`GET /api/workspace/checkpoints/ai-summary/diagnostics`)**: xem `AI_CHECKPOINT_SUMMARY_HANDOVER.md`, mục 4.3 và 8. Test: `CheckpointSummaryCircuitBreakerTests` (4), `CheckpointSummaryCircuitIntegrationTests` (4, PostgreSQL). `ICheckpointSummarizer` có thêm `CheckHealthAsync` (mặc định "ổn" để test double không phải cài).
+- **Dọn bản tóm tắt khi file bị xóa (L10)** và **nút phản hồi "hữu ích / chưa hữu ích" (L11, bảng `checkpoint_summary_feedback`, migration `AddCheckpointSummaryFeedback`)**: xem `AI_CHECKPOINT_SUMMARY_HANDOVER.md`, mục 7.4. Test: `CheckpointSummaryDataIntegrationTests` (5, PostgreSQL), frontend `tests/checkpointSummary.test.ts` (thêm 4). Đã xem thử giao diện bằng mock (bấm 👎, chọn lý do, 375 px không tràn ngang). Tổng kết local: UnitTests 141, ApplicationTests 1151, IntegrationTests 625 (4 bỏ qua), frontend 610.
+- **Giao diện chẩn đoán cho Admin (thẻ "AI summary health" trên Admin Overview)**: dùng `GET .../ai-summary/diagnostics`; xem mục 3.2 và 8 của `AI_CHECKPOINT_SUMMARY_HANDOVER.md`. Endpoint này có policy giới hạn tần suất riêng (120 lần/giờ/admin). Test: `tests/summaryDiagnostics.test.ts` (4). Đã xem thử bằng mock (trạng thái Healthy và Not working, 375 px không tràn ngang). Lần chạy cục bộ: UnitTests 141, ApplicationTests 1150 (1 bỏ qua), IntegrationTests 625 (4 bỏ qua), frontend 614.
+- **Tinh gọn giao diện thẻ AI (nhánh `feature/ai-summary-ui-refresh`)**: giao diện sang tiếng Anh (`summaryText.ts`), tách thẻ 792 dòng thành thư mục `ai-summary/`, một component chung cho danh sách yêu cầu/tiêu chí (gọn hơn: bỏ huy hiệu loại lặp, gộp mục "không thấy", dòng "N of M found"), thứ tự mới Files → Needs attention → Requirements & rubric, checkpoint một file tự mở bản tóm tắt. Không đổi API hay backend. Frontend: 660 test, `type-check`, `lint`, `build` đạt; đã xem thử bằng mock ở 1520, 375 px.
+- **Thu gọn phần tổng hợp của thẻ AI**: yêu cầu/rubric gộp, so sánh phiên bản và liên kết nay nằm sau mục "Checkpoint overview" đóng sẵn; mặc định thẻ chỉ có file và bản tóm tắt từng file (cảnh báo số liệu lệch vẫn hiện nổi). Frontend 661 test, `type-check`, `lint`, `build` đạt.
+- **Sửa nhận diện yêu cầu và cảnh báo "ảnh/sơ đồ" sai** (deck J4U): "Team Name" nay khớp "Group Name", "Startup Idea" khớp "Project Name", "Startup Field" khớp "Business Area/HRTech" (thêm 3 khái niệm vào `CheckpointCriterionCues`); dòng dạng "Nhãn: giá trị" không còn bị coi là tiêu đề rỗng; ngưỡng "ít chữ" của PDF hạ từ 300 xuống 150 ký tự/trang. Checkpoint một file hiển thị danh sách yêu cầu mở sẵn trong bản tóm tắt của file. Chưa làm OCR vì ảnh của deck này chỉ là logo.
+- **Chất lượng đầu ra (prompt v14 → v18)**: tổng quan được viết và kiểm chứng bằng ngôn ngữ của file, kèm bản dịch tiếng Việt chỉ hiện khi giữ đúng số liệu; nguồn của câu tổng quan có thể gồm tối đa 3 đoạn; log ghi lý do tổng quan bị loại; tổng quan dài 3 câu; thẻ AI bỏ ba dòng giải thích. Chi tiết ở mục 6.5–6.6 của tài liệu bàn giao.
+
+## Gói nâng cấp 5: giao diện tiếng Anh và Review brief
+
+- **Đồng bộ tiếng Anh:** toàn bộ chữ trên thẻ AI summary (`CheckpointAiSummaryCard`, `CheckpointVersionChanges`, `utils/checkpointSummary.ts`: nhãn, trạng thái, gợi ý, thông báo lỗi, ngày giờ theo `en-GB`) chuyển sang tiếng Anh, cùng ngôn ngữ với sidebar, Review Inbox và thẻ chẩn đoán của admin. Test "the AI summary screens are written in English" quét ba file này và báo lỗi nếu còn chữ tiếng Việt.
+- **Ba câu hệ thống tự thêm cũng sang tiếng Anh:** câu hỏi cố định về mục rubric còn thiếu (`CheckpointGapQuestions`: "Does the team have a customer journey map (CJM) yet? …"), chú thích số liệu mâu thuẫn "(the file also says 15%)" và tổng quan dự phòng "Not enough evidence to write an overview…". `PromptVersion` lên `v14` ở bước này (nhánh giao diện sau đó nâng tiếp tới `v20`, xem các dòng ở trên): bản tóm tắt cũ hiện "Needs update" và được tạo lại khi người xem bấm Regenerate, nên không còn lẫn câu hệ thống tiếng Việt cũ.
+- **Không đổi (tại thời điểm gói này; nhánh `feature/ai-summary-ui-refresh` đã đổi, tổng quan và ý chính nay theo ngôn ngữ của file):** phần do mô hình viết (tổng quan, ý chính, câu hỏi gợi ý) vẫn bằng tiếng Việt vì system prompt yêu cầu và vì bộ kiểm tra căn cứ (`CheckpointSummaryGrounding`) so từ với file nộp, phần lớn là tiếng Việt; trích dẫn luôn nguyên văn file. Vì vậy trên một thẻ vẫn có chữ Việt của mô hình và trích dẫn cạnh nhãn tiếng Anh, và "Suggested questions for the team" có thể trộn câu hỏi tiếng Việt của mô hình với câu hỏi tiếng Anh cố định. Muốn mô hình viết tiếng Anh phải đo lại bộ kiểm tra căn cứ và chất lượng với qwen3.5:2b trước.
+- **Review brief** (chỉ frontend; không đổi contract, không gọi thêm API): khối ở đầu thẻ, hiện khi có ít nhất một file đã tóm tắt xong hoặc có điều cần chú ý.
+  - **Độ phủ:** "Related content found for X of N requirements and rubric criteria a file can show" kèm thanh found / not found. Mục chấm trực tiếp, theo sản phẩm hoặc theo cả file được đếm riêng. "Found" nghĩa là file có nhắc tới, không phải nhóm đã đạt; thanh chỉ hiện khi đã có mục được kiểm tra.
+  - **Worth checking:** số đếm lấy từ dữ liệu thẻ đã có, xếp từ nặng tới nhẹ: file lỗi, bản tóm tắt cũ, số liệu khác nhau, câu gửi tới AI bị bỏ qua, việc còn pending/in progress, file chủ yếu là hình, file chưa tóm tắt nên brief chưa đủ. File còn đang được viết vẫn được đọc qua bản xem nhanh. Khi không có gì thì ghi rõ AI không đánh giá công việc tốt hay đủ.
+  - **Copy brief:** văn bản thuần gồm từng file đã tóm tắt (tổng quan, tối đa 4 ý chính, việc còn mở), độ phủ, các mục không thấy trong file và các điểm cần kiểm tra, mở đầu bằng dòng nói rõ do AI viết và không dùng để chấm điểm. Dùng nội bộ cho người chấm.
+  - **Draft feedback:** đưa vào ô góp ý (qua `onQuote`) một bản nháp để người chấm chỉnh trước khi gửi: "What the files cover" (tối đa 5 mục theo trọng số, kèm trích dẫn và nơi trích), "Could not find in the submitted files", "Still open according to the files", "Figures that differ in the files" và "Questions for the team". Ô góp ý do sinh viên đọc, nên bản nháp **không** có ghi chú nội bộ (không nhắc AI, câu chèn lệnh, file toàn hình) và không đánh giá hay chấm điểm; mục rỗng thì bỏ, không có gì để nói thì không hiện nút. Toast nhắc chỉnh trước khi gửi.
+- **Progress across checkpoints** (`GET .../teams/{teamId}/checkpoints/{n}/ai-summary/progress`, Admin/Lecturer/Mentor có quyền với nhóm; sinh viên bị từ chối; AI tắt trả `WorkspaceSummaryDisabled` 503): khối trong thẻ AI, tự tải từ checkpoint 2, cho biết mỗi thứ rubric yêu cầu (Roadmap, Persona, Market size… — 28 khái niệm của `CheckpointCriterionCues`) được file của từng checkpoint nhắc tới hay không.
+  - **Khóa là khái niệm, không phải tên tiêu chí**, vì rubric đổi theo checkpoint. Không dùng model, không tải lại file, không đổi schema: đọc lại phần `Requirements`/`Cues` đã lưu trong `ContentJson` (nếu tóm tắt xong) hoặc `PreviewJson` của bản mới nhất của mỗi file (`CheckpointProgressHandler`, phần tính thuần ở `CheckpointCoverageProgress`).
+  - Mỗi ô có 4 trạng thái: `Found` (file nhắc tới), `NotMentioned` (rubric có hỏi, đã đọc file, không file nào nhắc), `NotAsked` (rubric checkpoint đó không nêu) và `NotRead` (chưa đọc file nào). File chưa đọc không bao giờ bị tính là "không nhắc"; giao diện ghi "CP1: 1 of 2 files read" khi mới đọc một phần.
+  - Thay đổi so với checkpoint gần nhất có thể xét (cả hai đều `Found`/`NotMentioned`): `Gained` ("Newly mentioned"), `Dropped` ("No longer mentioned", đứng đầu danh sách), `Held`, `Missing` ("Still not mentioned"). Tối đa 12 khái niệm, mục đáng xem xếp trước. Từ ngữ không có đạt/không đạt: "Mentioned" chỉ nghĩa là file nhắc tới.
+  - Giới hạn đã biết: bản tóm tắt tạo trước gói này vẫn dùng được vì dữ liệu đã có; khái niệm phụ thuộc rubric của từng checkpoint nên checkpoint không nêu thì ô là `NotAsked`; file đổi tên giữa hai lần nộp được coi là file khác (giống phần so sánh số liệu).
+- Test: `tests/checkpointSummary.test.ts` thêm 10 test (độ phủ, cảnh báo, văn bản brief, bản nháp góp ý, cách thẻ nối brief, khóa tiếng Anh, từ ngữ và điều kiện hiện của progress, mock progress 403/503); backend `CheckpointCoverageProgressTests` (6) và 3 test tích hợp `Progress_*`; `CheckpointGapQuestionsTests`, `CheckpointSummaryConsistencyTests` và các test `PromptVersion` đổi sang chuỗi tiếng Anh / `v14`.
+- Mock (`VITE_ENABLE_API_MOCKS=true`) giữ nguyên nội dung bài nộp và tóm tắt tiếng Việt vì mô phỏng đúng đầu ra của mô hình.
+
+## Từ v12 đến v23
+
+Các đợt sau gói nâng cấp 5 (thẻ AI đổi sang ưu điểm / nhược điểm / gợi ý chỉnh sửa, nhược điểm do luật tính, bước dịch riêng, bản xem nhanh, danh sách câu bị bỏ qua và nhãn chữ ẩn, cảnh báo file vượt giới hạn đọc, bỏ khối "Needs attention", bộ file demo) được mô tả trong [AI_CHECKPOINT_SUMMARY_V23.md](AI_CHECKPOINT_SUMMARY_V23.md). Các mục trên của nhật ký này mô tả từng đợt tại thời điểm làm; khi mâu thuẫn, lấy tài liệu v23 làm chuẩn.

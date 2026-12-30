@@ -4,6 +4,7 @@ import { Toaster } from 'react-hot-toast';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider } from './context/AuthContext';
+import i18n from './i18n';
 import { ProtectedRoute } from './routes/ProtectedRoute';
 import { queryClient } from './lib/queryClient';
 import DashboardLayout from './components/layout/DashboardLayout';
@@ -13,6 +14,7 @@ import { classFeatureFlags } from './config/classFeatureFlags';
 import { classRouteAccess } from './config/classAccessPolicy';
 import { releaseFeatureFlags } from './config/releaseFeatureFlags';
 import { evaluationRankingRoles } from './utils/evaluationGrading';
+import { showcaseViolationManagementRoles } from './utils/showcaseModeration';
 
 const Home = lazy(() => import('./pages/Home'));
 const Login = lazy(() => import('./pages/auth/Login'));
@@ -60,7 +62,7 @@ const ShowcaseDetail = lazy(() => import('./pages/showcase/ShowcaseDetail'));
 const ShowcaseModeration = lazy(() => import('./pages/showcase/ShowcaseModeration'));
 
 const PageFallback = () => (
-  <div className="flex min-h-56 items-center justify-center" role="status" aria-label="Loading page">
+  <div className="flex min-h-56 items-center justify-center" role="status" aria-label={i18n.t('states.loadingPage')}>
     <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-200 border-t-primary" />
   </div>
 );
@@ -157,6 +159,7 @@ function App(): React.ReactElement {
                       <Route path="/showcase/manage" element={<ProtectedRoute allowedRoles={['STUDENT']}><MyShowcase /></ProtectedRoute>} />
                       <Route path="/showcase/manage/:lineageId" element={<ProtectedRoute allowedRoles={['STUDENT']}><ShowcaseEditor /></ProtectedRoute>} />
                       <Route path="/showcase/moderation" element={<ProtectedRoute allowedRoles={['ADMIN', 'LECTURER']}><ShowcaseModeration /></ProtectedRoute>} />
+                      <Route path="/admin/violation-management" element={<ProtectedRoute allowedRoles={[...showcaseViolationManagementRoles]}><Navigate to="/showcase/moderation?tab=reports&section=violations" replace /></ProtectedRoute>} />
                       <Route path="/showcase/:id" element={<ShowcaseDetail />} />
                     </>
                   )}

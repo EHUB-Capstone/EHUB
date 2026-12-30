@@ -32,6 +32,7 @@ public class AppDbContext : DbContext, IApplicationDbContext
     public DbSet<SemesterStaffAssignment> SemesterStaffAssignments => Set<SemesterStaffAssignment>();
     public DbSet<Course> Courses => Set<Course>();
     public DbSet<StartupIndustry> StartupIndustries => Set<StartupIndustry>();
+    public DbSet<TechnicalReviewTemplate> TechnicalReviewTemplates => Set<TechnicalReviewTemplate>();
     public DbSet<Class> Classes => Set<Class>();
     public DbSet<ClassLecturer> ClassLecturers => Set<ClassLecturer>();
     public DbSet<ClassAuditLog> ClassAuditLogs => Set<ClassAuditLog>();
@@ -40,6 +41,7 @@ public class AppDbContext : DbContext, IApplicationDbContext
     public DbSet<MentorImportSession> MentorImportSessions => Set<MentorImportSession>();
     public DbSet<MentorImportDraft> MentorImportDrafts => Set<MentorImportDraft>();
     public DbSet<MentorAllocationSession> MentorAllocationSessions => Set<MentorAllocationSession>();
+    public DbSet<MentorAllocationJob> MentorAllocationJobs => Set<MentorAllocationJob>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<Student> Students => Set<Student>();
     public DbSet<ClassStudent> ClassStudents => Set<ClassStudent>();
@@ -67,6 +69,8 @@ public class AppDbContext : DbContext, IApplicationDbContext
     public DbSet<SubmissionRequirementContent> SubmissionRequirementContents => Set<SubmissionRequirementContent>();
     public DbSet<SubmissionFeedback> SubmissionFeedbacks => Set<SubmissionFeedback>();
     public DbSet<SubmissionFileSummary> SubmissionFileSummaries => Set<SubmissionFileSummary>();
+    public DbSet<CheckpointReviewMarker> CheckpointReviewMarkers => Set<CheckpointReviewMarker>();
+    public DbSet<CheckpointSummaryFeedback> CheckpointSummaryFeedbacks => Set<CheckpointSummaryFeedback>();
     public DbSet<Rubric> Rubrics => Set<Rubric>();
     public DbSet<RubricCriterion> RubricCriteria => Set<RubricCriterion>();
     public DbSet<Evaluation> Evaluations => Set<Evaluation>();
@@ -110,9 +114,18 @@ public class AppDbContext : DbContext, IApplicationDbContext
     public DbSet<ProductFeedback> ProductFeedbacks => Set<ProductFeedback>();
     public DbSet<ProductFeedbackAttachment> ProductFeedbackAttachments => Set<ProductFeedbackAttachment>();
     public DbSet<ShowcaseProject> ShowcaseProjects => Set<ShowcaseProject>();
+    public DbSet<ShowcaseComment> ShowcaseComments => Set<ShowcaseComment>();
+    public DbSet<ShowcaseReport> ShowcaseReports => Set<ShowcaseReport>();
+    public DbSet<ShowcaseModerationRule> ShowcaseModerationRules => Set<ShowcaseModerationRule>();
+    public DbSet<ShowcaseViolationCategoryDefinition> ShowcaseViolationCategories => Set<ShowcaseViolationCategoryDefinition>();
+    public DbSet<ShowcaseModerationRuleProposal> ShowcaseModerationRuleProposals => Set<ShowcaseModerationRuleProposal>();
+    public DbSet<ShowcaseModerationScan> ShowcaseModerationScans => Set<ShowcaseModerationScan>();
+    public DbSet<ShowcaseUpvote> ShowcaseUpvotes => Set<ShowcaseUpvote>();
+    public DbSet<ShowcaseViewDaily> ShowcaseViewsDaily => Set<ShowcaseViewDaily>();
     public DbSet<ShowcaseLink> ShowcaseLinks => Set<ShowcaseLink>();
     public DbSet<ShowcaseMedia> ShowcaseMedia => Set<ShowcaseMedia>();
     public DbSet<ShowcaseReviewHistory> ShowcaseReviewHistories => Set<ShowcaseReviewHistory>();
+    public DbSet<ShowcaseAssistantUserKey> ShowcaseAssistantUserKeys => Set<ShowcaseAssistantUserKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

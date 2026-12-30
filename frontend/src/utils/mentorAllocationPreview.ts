@@ -4,8 +4,10 @@ import type {
   MentorAllocationPreview,
   MentorAllocationRowPreview,
   MentorAllocationSkipReason,
+  MentorFitCriterionKey,
   MentorType,
 } from '../types/mentorAdmin';
+import i18n from '../i18n/index.ts';
 
 export type SlotState = 'existing' | 'retained' | 'allocated' | 'manual' | 'unfilled';
 
@@ -22,6 +24,8 @@ export interface SlotView {
   fitScore?: number | null;
   reasons?: string[];
   history?: MentorAllocationRowPreview['history'];
+  fitDetails?: MentorAllocationRowPreview['fitDetails'];
+  alternatives?: MentorAllocationRowPreview['alternatives'];
   needsReview?: boolean;
 }
 
@@ -48,6 +52,23 @@ export interface AllocationSummary {
 export const MIN_REPLACE_REASON_LENGTH = 3;
 export const MAX_REPLACE_REASON_LENGTH = 1000;
 
+/** Keep provider/model identifiers out of product copy; numeric scoring and source reasons stay unchanged. */
+export function formatAllocationReason(reason: string): string {
+  const labels: Record<string, string> = {
+    experience: 'Kinh nghiệm', expertise: 'Chuyên môn', startupdomain: 'Lĩnh vực',
+    technology: 'Công nghệ', bio: 'Giới thiệu/học vấn',
+  };
+  return reason
+    .replace(/\bGemini\s*\([^)]*\)/gi, 'AI')
+    .replace(/\bgemini(?:-[a-z0-9.]+)*\b/gi, 'AI')
+    .replace(/^AI (experience|expertise|startupDomain|technology|bio):/i,
+      (_, field: string) => `${labels[field.toLowerCase()]}:`);
+}
+
+export function formatAllocationPreviewReasons(reasons: readonly string[] = []): string[] {
+  return reasons.filter(reason => !/^(?:Gemini|AI) technology:/i.test(reason)).map(formatAllocationReason);
+}
+
 const emptySlot = (): SlotView => ({
   state: 'unfilled',
   mentorProfileId: null,
@@ -68,7 +89,8 @@ const compareNatural = (left: string, right: string) =>
   left.localeCompare(right, undefined, { numeric: true, sensitivity: 'base' });
 
 const isAiSuggestionNeedingReview = (preview: MentorAllocationPreview, row: MentorAllocationRowPreview) =>
-  preview.strategy === 'Ai' && (row.source ?? 'Allocated') === 'Allocated' && row.fitScore === 0;
+  preview.strategy === 'Ai' && (row.source ?? 'Allocated') === 'Allocated' &&
+  (row.fitScore === 0 || row.fitDetails?.hasEvidence === false);
 
 /** Filled AI suggestions without matching evidence still need an administrator's review. */
 export function getAiReviewAssignments(preview: MentorAllocationPreview): MentorAllocationRowPreview[] {
@@ -124,6 +146,8 @@ export function buildTeamGrid(preview: MentorAllocationPreview): TeamGridRow[] {
       fitScore: row.fitScore,
       reasons: row.reasons,
       history: row.history,
+      fitDetails: row.fitDetails,
+      alternatives: row.alternatives,
       needsReview: isAiSuggestionNeedingReview(preview, row),
     });
   }
@@ -156,6 +180,72 @@ export function getMentorCandidates(preview: MentorAllocationPreview, type: Ment
   return (preview.mentorLoads ?? [])
     .filter(mentor => mentor.mentorType === type)
     .sort((left, right) => left.totalAfter - right.totalAfter || left.mentorName.localeCompare(right.mentorName));
+}
+
+export interface MentorAllocationLoadImpact {
+  selected: { mentorName: string; before: number; after: number };
+  previous: { mentorName: string; before: number; after: number } | null;
+}
+
+export interface MentorAllocationQualitySummary {
+  assessed: number;
+  supported: number;
+  needsReview: number;
+  missingProfileData: number;
+  unknownProfileData: number;
+  averageFit: number | null;
+}
+
+export const visibleFitCriteria = ['experience', 'expertise', 'startupDomain', 'bio'] as const satisfies readonly MentorFitCriterionKey[];
+
+export function getMissingProfileFields(details: SlotView['fitDetails']): typeof visibleFitCriteria[number][] | null {
+  return details ? visibleFitCriteria.filter(key => !details.availableProfileFields.includes(key)) : null;
+}
+
+/** Describes evidence/data coverage of new AI suggestions, never an accuracy estimate. */
+export function summarizeAllocationQuality(preview: MentorAllocationPreview): MentorAllocationQualitySummary | null {
+  if (preview.strategy !== 'Ai') return null;
+  const assessed = preview.assignments.filter(row => (row.source ?? 'Allocated') === 'Allocated' &&
+    row.fitScore != null && Number.isFinite(row.fitScore) && row.fitScore >= 0 && row.fitScore <= 100);
+  return {
+    assessed: assessed.length,
+    supported: assessed.filter(row => row.fitDetails?.hasEvidence ?? (row.fitScore! > 0)).length,
+    needsReview: assessed.filter(row => row.fitScore === 0 || row.fitDetails?.hasEvidence === false).length,
+    missingProfileData: assessed.filter(row => (getMissingProfileFields(row.fitDetails)?.length ?? 0) > 0).length,
+    unknownProfileData: assessed.filter(row => !row.fitDetails).length,
+    averageFit: assessed.length ? assessed.reduce((total, row) => total + row.fitScore!, 0) / assessed.length : null,
+  };
+}
+
+export function getAvailableFitAlternatives(slot: Pick<SlotView, 'mentorProfileId' | 'alternatives'>,
+  candidates: readonly MentorAllocationMentorLoad[]): NonNullable<SlotView['alternatives']> {
+  const eligible = new Set(candidates.map(candidate => candidate.mentorProfileId));
+  const seen = new Set<string>();
+  return (slot.alternatives ?? []).filter(candidate => {
+    if (candidate.mentorProfileId === slot.mentorProfileId || !eligible.has(candidate.mentorProfileId) ||
+      !candidate.hasEvidence || !Number.isFinite(candidate.fitScore) || candidate.fitScore < 0 || candidate.fitScore > 100 ||
+      seen.has(candidate.mentorProfileId)) return false;
+    seen.add(candidate.mentorProfileId);
+    return true;
+  }).sort((left, right) => right.fitScore - left.fitScore || left.mentorName.localeCompare(right.mentorName)).slice(0, 3);
+}
+
+/** Forecasts this one edit against the current preview; the next server preview remains authoritative. */
+export function getMentorLoadImpact(
+  preview: Pick<MentorAllocationPreview, 'mentorLoads'>,
+  slot: Pick<SlotView, 'mentorProfileId'>,
+  selectedMentorId: string,
+): MentorAllocationLoadImpact | null {
+  const selected = preview.mentorLoads?.find(mentor => mentor.mentorProfileId === selectedMentorId);
+  if (!selected || !Number.isFinite(selected.totalAfter) || selected.totalAfter < 0) return null;
+  const sameMentor = selectedMentorId === slot.mentorProfileId;
+  const previous = sameMentor ? undefined : preview.mentorLoads?.find(mentor => mentor.mentorProfileId === slot.mentorProfileId);
+  return {
+    selected: { mentorName: selected.mentorName, before: selected.totalAfter, after: selected.totalAfter + (sameMentor ? 0 : 1) },
+    previous: previous && Number.isFinite(previous.totalAfter) && previous.totalAfter >= 0
+      ? { mentorName: previous.mentorName, before: previous.totalAfter, after: Math.max(0, previous.totalAfter - 1) }
+      : null,
+  };
 }
 
 /** Subject codes present in the mentor loads, in a stable order, so the mentor table can show one column per subject. */
@@ -202,10 +292,10 @@ export function keepAppliedEdits(edits: MentorAllocationEdit[], preview: MentorA
 }
 
 export const skipReasonLabel: Record<MentorAllocationSkipReason, string> = {
-  MentorNotActiveInSemester: 'Not active this semester · needs a new mentor',
-  MentorUnavailable: 'Unavailable',
-  SlotAlreadyFilled: 'Slot already filled',
-  NoContinuedTeam: 'Team does not continue',
+  get MentorNotActiveInSemester() { return i18n.t('utils:mentorAllocationPreview.notActiveThisSemesterNeedsA'); },
+  get MentorUnavailable() { return i18n.t('utils:mentorProfileForm.unavailable'); },
+  get SlotAlreadyFilled() { return i18n.t('utils:mentorAllocationPreview.slotAlreadyFilled'); },
+  get NoContinuedTeam() { return i18n.t('utils:mentorAllocationPreview.teamDoesNotContinue'); },
 };
 
 export type TeamGridFilter = 'all' | 'attention' | 'changed';

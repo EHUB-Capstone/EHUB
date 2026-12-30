@@ -1,5 +1,7 @@
 using EHub.Application.Common.Interfaces.Persistence;
 using EHub.Application.Common.Interfaces.Services;
+using EHub.Application.Features.Classes.Common;
+using EHub.Contracts.Common;
 using EHub.Contracts.Mentoring;
 using EHub.Domain.Entities;
 using EHub.Domain.Enums;
@@ -12,12 +14,15 @@ namespace EHub.Application.Features.Mentoring;
 
 public sealed class MentoringSessionHandler(IApplicationDbContext context, IDateTimeProvider clock) : IMentoringSessionHandler
 {
-    public async Task<Result<IReadOnlyCollection<MentoringSessionResponse>>> ListAsync(Guid? teamId, Guid userId, string role, CancellationToken ct)
+    public async Task<Result<PagedResponse<MentoringSessionResponse>>> ListAsync(ListMentoringSessionsRequest request, Guid userId, string role, CancellationToken ct)
     {
-        var query = context.MentoringSessions.AsNoTracking().Include(x => x.ActionItems)
-            .Include(x => x.MentorAssignment).ThenInclude(x => x.Team).ThenInclude(x => x.Class)
-            .Include(x => x.MentorAssignment).ThenInclude(x => x.MentorProfile).AsQueryable();
-        if (teamId.HasValue) query = query.Where(x => x.MentorAssignment.TeamId == teamId.Value);
+        var scope = (request.Scope ?? ListMentoringSessionsRequest.ScopeAll).Trim().ToLowerInvariant();
+        if (scope is not (ListMentoringSessionsRequest.ScopeAll or ListMentoringSessionsRequest.ScopeUpcoming or ListMentoringSessionsRequest.ScopeHistory) ||
+            request.PageIndex < 1 || request.PageSize is < 1 or > ListMentoringSessionsRequest.MaxPageSize)
+            return Bad<PagedResponse<MentoringSessionResponse>>("Scope, page number or page size is invalid.");
+
+        var query = context.MentoringSessions.AsNoTracking().AsQueryable();
+        if (request.TeamId.HasValue) query = query.Where(x => x.MentorAssignment.TeamId == request.TeamId.Value);
         query = role switch
         {
             SystemRoles.Admin => query,
@@ -28,8 +33,29 @@ public sealed class MentoringSessionHandler(IApplicationDbContext context, IDate
                 m.ClassStudent.Student.UserId == userId)),
             _ => query.Where(_ => false)
         };
-        var sessions = await query.OrderByDescending(x => x.StartAt).Take(200).ToListAsync(ct);
-        return Result.Success<IReadOnlyCollection<MentoringSessionResponse>>(sessions.Select(Map).ToArray());
+        var now = new DateTimeOffset(clock.UtcNow);
+        // Upcoming: still scheduled and not yet over. History is its exact complement, so the two never overlap.
+        query = scope switch
+        {
+            ListMentoringSessionsRequest.ScopeUpcoming => query.Where(x => x.Status == MentoringSessionStatus.Scheduled && x.EndAt >= now),
+            ListMentoringSessionsRequest.ScopeHistory => query.Where(x => x.Status != MentoringSessionStatus.Scheduled || x.EndAt < now),
+            _ => query
+        };
+        var ordered = scope == ListMentoringSessionsRequest.ScopeUpcoming
+            ? query.OrderBy(x => x.StartAt).ThenBy(x => x.Id)
+            : query.OrderByDescending(x => x.StartAt).ThenBy(x => x.Id);
+
+        var totalItems = await query.CountAsync(ct);
+        var sessions = await ordered.Skip((request.PageIndex - 1) * request.PageSize).Take(request.PageSize)
+            .Include(x => x.ActionItems).Include(x => x.MentorAssignment).ToListAsync(ct);
+        return Result.Success(new PagedResponse<MentoringSessionResponse>
+        {
+            Items = sessions.Select(Map).ToArray(),
+            PageIndex = request.PageIndex,
+            PageSize = request.PageSize,
+            TotalItems = totalItems,
+            TotalPages = (int)Math.Ceiling(totalItems / (double)request.PageSize)
+        });
     }
 
     public async Task<Result<MentoringSessionResponse>> CreateAsync(SaveMentoringSessionRequest request, Guid userId, string role, CancellationToken ct)
@@ -56,9 +82,10 @@ public sealed class MentoringSessionHandler(IApplicationDbContext context, IDate
             Description = request.Description?.Trim(), StartAt = request.StartAt.ToUniversalTime(),
             EndAt = request.EndAt.ToUniversalTime(), Location = request.Location?.Trim(),
             MeetingUrl = request.MeetingUrl?.Trim(), Status = MentoringSessionStatus.Scheduled, CreatedBy = userId };
-        context.MentoringSessions.Add(session);
-        await context.SaveChangesAsync(ct);
         session.MentorAssignment = assignment;
+        context.MentoringSessions.Add(session);
+        EnqueueChanged(session, MentoringSessionEvents.Scheduled, userId);
+        await context.SaveChangesAsync(ct);
         return Result.Success(Map(session));
     }
 
@@ -79,6 +106,7 @@ public sealed class MentoringSessionHandler(IApplicationDbContext context, IDate
         session.Title = request.Title.Trim(); session.Description = request.Description?.Trim();
         session.StartAt = request.StartAt.ToUniversalTime(); session.EndAt = request.EndAt.ToUniversalTime();
         session.Location = request.Location?.Trim(); session.MeetingUrl = request.MeetingUrl?.Trim();
+        EnqueueChanged(session, MentoringSessionEvents.Updated, userId);
         await context.SaveChangesAsync(ct);
         return Result.Success(Map(session));
     }
@@ -95,6 +123,7 @@ public sealed class MentoringSessionHandler(IApplicationDbContext context, IDate
         if (session.EndAt > new DateTimeOffset(clock.UtcNow))
             return Bad<MentoringSessionResponse>("A session can be completed only after it ends.");
         session.Notes = request.Notes.Trim(); session.Status = MentoringSessionStatus.Completed;
+        EnqueueChanged(session, MentoringSessionEvents.Completed, userId);
         await context.SaveChangesAsync(ct);
         return Result.Success(Map(session));
     }
@@ -108,6 +137,7 @@ public sealed class MentoringSessionHandler(IApplicationDbContext context, IDate
             return Bad<MentoringSessionResponse>("Archived or completed classes cannot change sessions.");
         if (session.Status != MentoringSessionStatus.Scheduled) return Bad<MentoringSessionResponse>("Only scheduled sessions can be cancelled.");
         session.Status = MentoringSessionStatus.Cancelled;
+        EnqueueChanged(session, MentoringSessionEvents.Cancelled, userId);
         await context.SaveChangesAsync(ct);
         return Result.Success(Map(session));
     }
@@ -165,6 +195,24 @@ public sealed class MentoringSessionHandler(IApplicationDbContext context, IDate
         var feedback = await context.MentoringFeedback.AsNoTracking()
             .Where(x => x.MentoringSessionId == id).OrderByDescending(x => x.CreatedAt).ToListAsync(ct);
         return Result.Success<IReadOnlyCollection<MentoringFeedbackResponse>>(feedback.Select(MapFeedback).ToArray());
+    }
+
+    // Saved by the caller's SaveChanges, so the session and its notification event commit together.
+    private void EnqueueChanged(MentoringSession session, string action, Guid actorUserId)
+    {
+        var assignment = session.MentorAssignment;
+        ClassOutbox.Enqueue(context, MentoringSessionEvents.Changed, assignment.Team.ClassId, new
+        {
+            sessionId = session.Id,
+            teamId = assignment.TeamId,
+            classId = assignment.Team.ClassId,
+            mentorUserId = assignment.MentorProfile.UserId,
+            actorUserId,
+            action,
+            title = session.Title,
+            startAtUtc = session.StartAt.UtcDateTime,
+            endAtUtc = session.EndAt.UtcDateTime
+        }, clock.UtcNow);
     }
 
     private async Task<MentoringSession?> LoadAsync(Guid id, CancellationToken ct) => await context.MentoringSessions

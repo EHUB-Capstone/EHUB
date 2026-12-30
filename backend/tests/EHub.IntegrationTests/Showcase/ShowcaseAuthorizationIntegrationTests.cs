@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using EHub.Application.Common.Interfaces.Identity;
+using EHub.Application.Features.Showcase.Assistant;
 using EHub.Contracts.Common;
 using EHub.Contracts.Showcase;
 using EHub.Domain.Entities;
@@ -26,7 +27,22 @@ public sealed class ShowcaseAuthorizationIntegrationTests
 
     [Theory]
     [InlineData("GET", "/api/showcase")]
+    [InlineData("POST", "/api/showcase/00000000-0000-0000-0000-000000000001/reports")]
+    [InlineData("GET", "/api/showcase/reports")]
+    [InlineData("POST", "/api/showcase/reports/00000000-0000-0000-0000-000000000001/resolve")]
+    [InlineData("DELETE", "/api/showcase/reports/00000000-0000-0000-0000-000000000001")]
+    [InlineData("DELETE", "/api/showcase/reports/history?status=Dismissed")]
     [InlineData("GET", "/api/showcase/filter-options")]
+    [InlineData("POST", "/api/showcase/assistant/chat")]
+    [InlineData("POST", "/api/showcase/00000000-0000-0000-0000-000000000001/feature")]
+    [InlineData("DELETE", "/api/showcase/00000000-0000-0000-0000-000000000001/feature")]
+    [InlineData("POST", "/api/showcase/00000000-0000-0000-0000-000000000001/upvote")]
+    [InlineData("DELETE", "/api/showcase/00000000-0000-0000-0000-000000000001/upvote")]
+    [InlineData("POST", "/api/showcase/00000000-0000-0000-0000-000000000001/view")]
+    [InlineData("GET", "/api/showcase/00000000-0000-0000-0000-000000000001/insights")]
+    [InlineData("GET", "/api/showcase/00000000-0000-0000-0000-000000000001/comments")]
+    [InlineData("POST", "/api/showcase/00000000-0000-0000-0000-000000000001/comments")]
+    [InlineData("DELETE", "/api/showcase/00000000-0000-0000-0000-000000000001/comments/00000000-0000-0000-0000-000000000002")]
     [InlineData("GET", "/api/showcase/mine")]
     [InlineData("POST", "/api/showcase")]
     [InlineData("PUT", "/api/showcase/00000000-0000-0000-0000-000000000001")]
@@ -36,7 +52,6 @@ public sealed class ShowcaseAuthorizationIntegrationTests
     [InlineData("POST", "/api/showcase/00000000-0000-0000-0000-000000000001/withdraw")]
     [InlineData("GET", "/api/showcase/moderation")]
     [InlineData("POST", "/api/showcase/00000000-0000-0000-0000-000000000001/approve")]
-    [InlineData("POST", "/api/showcase/00000000-0000-0000-0000-000000000001/request-changes")]
     [InlineData("POST", "/api/showcase/00000000-0000-0000-0000-000000000001/reject")]
     [InlineData("POST", "/api/showcase/00000000-0000-0000-0000-000000000001/hide")]
     [InlineData("POST", "/api/showcase/00000000-0000-0000-0000-000000000001/unhide")]
@@ -44,7 +59,7 @@ public sealed class ShowcaseAuthorizationIntegrationTests
     {
         using var client = _factory.CreateClient();
         using var request = new HttpRequestMessage(new HttpMethod(method), path);
-        if (method is "POST" or "PUT") request.Content = JsonContent.Create(Payload(Guid.NewGuid()));
+        if (method is "POST" or "PUT") request.Content = JsonContent.Create(PayloadFor(path));
 
         using var response = await client.SendAsync(request);
 
@@ -55,10 +70,24 @@ public sealed class ShowcaseAuthorizationIntegrationTests
     [InlineData(SystemRoles.Lecturer, "GET", "/api/showcase/mine")]
     [InlineData(SystemRoles.Admin, "GET", "/api/showcase/mine")]
     [InlineData(SystemRoles.Mentor, "POST", "/api/showcase")]
+    [InlineData(SystemRoles.Lecturer, "POST", "/api/showcase/00000000-0000-0000-0000-000000000001/reports")]
+    [InlineData(SystemRoles.Admin, "POST", "/api/showcase/00000000-0000-0000-0000-000000000001/reports")]
     [InlineData(SystemRoles.Lecturer, "PUT", "/api/showcase/00000000-0000-0000-0000-000000000001")]
     [InlineData(SystemRoles.Lecturer, "POST", "/api/showcase/00000000-0000-0000-0000-000000000001/submit")]
     [InlineData(SystemRoles.Admin, "POST", "/api/showcase/00000000-0000-0000-0000-000000000001/withdraw")]
     [InlineData(SystemRoles.Student, "GET", "/api/showcase/moderation")]
+    [InlineData(SystemRoles.Student, "GET", "/api/showcase/reports")]
+    [InlineData(SystemRoles.Mentor, "GET", "/api/showcase/reports")]
+    [InlineData(SystemRoles.Student, "POST", "/api/showcase/reports/00000000-0000-0000-0000-000000000001/resolve")]
+    [InlineData(SystemRoles.Mentor, "POST", "/api/showcase/reports/00000000-0000-0000-0000-000000000001/resolve")]
+    [InlineData(SystemRoles.Student, "DELETE", "/api/showcase/reports/00000000-0000-0000-0000-000000000001")]
+    [InlineData(SystemRoles.Mentor, "DELETE", "/api/showcase/reports/00000000-0000-0000-0000-000000000001")]
+    [InlineData(SystemRoles.Student, "DELETE", "/api/showcase/reports/history?status=Dismissed")]
+    [InlineData(SystemRoles.Mentor, "DELETE", "/api/showcase/reports/history?status=Dismissed")]
+    [InlineData(SystemRoles.Student, "POST", "/api/showcase/00000000-0000-0000-0000-000000000001/feature")]
+    [InlineData(SystemRoles.Student, "DELETE", "/api/showcase/00000000-0000-0000-0000-000000000001/feature")]
+    [InlineData(SystemRoles.Mentor, "POST", "/api/showcase/00000000-0000-0000-0000-000000000001/feature")]
+    [InlineData(SystemRoles.Mentor, "DELETE", "/api/showcase/00000000-0000-0000-0000-000000000001/feature")]
     [InlineData(SystemRoles.Student, "POST", "/api/showcase/00000000-0000-0000-0000-000000000001/approve")]
     [InlineData(SystemRoles.Student, "POST", "/api/showcase/00000000-0000-0000-0000-000000000001/hide")]
     [InlineData(SystemRoles.Mentor, "GET", "/api/showcase/moderation")]
@@ -67,11 +96,61 @@ public sealed class ShowcaseAuthorizationIntegrationTests
     {
         using var client = _factory.CreateClient();
         using var request = AuthorizedRequest(new HttpMethod(method), path, role,
-            method is "POST" or "PUT" ? Payload(Guid.NewGuid()) : null);
+            method is "POST" or "PUT" ? PayloadFor(path) : null);
 
         using var response = await client.SendAsync(request);
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Theory]
+    [InlineData(SystemRoles.Student)]
+    [InlineData(SystemRoles.Lecturer)]
+    [InlineData(SystemRoles.Mentor)]
+    [InlineData(SystemRoles.Admin)]
+    public async Task AssistantChat_IsOpenToEverySignedInRole_AndRejectsAnEmptyQuestion(string role)
+    {
+        using var client = _factory.CreateClient();
+        using var request = AuthorizedRequest(HttpMethod.Post, "/api/showcase/assistant/chat", role,
+            new ShowcaseAssistantChatRequest { Message = "   " });
+
+        using var response = await client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<ApiResponse<object>>();
+
+        // The global ValidationFilter runs the FluentValidation validator before the handler.
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        body!.Code.Should().Be(ErrorCodes.CommonValidationError);
+    }
+
+    [Fact]
+    public async Task AssistantChat_WithoutTheCallersOwnKey_IsRefusedAsBadRequest_NotAsAServerFault()
+    {
+        using var client = _factory.CreateClient();
+        using var request = AuthorizedRequest(HttpMethod.Post, "/api/showcase/assistant/chat", SystemRoles.Student,
+            new ShowcaseAssistantChatRequest { Message = "Có dự án nào về giáo dục không?" });
+
+        using var response = await client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<ApiResponse<object>>();
+
+        // 400, never 401: the web app signs a user out on 401, and a missing key is not a sign-in problem.
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        body!.Code.Should().Be(ErrorCodes.ShowcaseAssistantKeyRequired);
+    }
+
+    [Fact]
+    public async Task AssistantChat_WithAMalformedKey_IsRefused_AndTheKeyIsNeverEchoedBack()
+    {
+        const string key = "GEMINI_API_KEY=AIzaSyIntegrationTestKey0123456789";
+        using var client = _factory.CreateClient();
+        using var request = AuthorizedRequest(HttpMethod.Post, "/api/showcase/assistant/chat", SystemRoles.Student,
+            new ShowcaseAssistantChatRequest { Message = "Có dự án nào về giáo dục không?" });
+        request.Headers.Add(ShowcaseAssistantApiKey.HeaderName, key);
+
+        using var response = await client.SendAsync(request);
+        var text = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        text.Should().Contain(ErrorCodes.ShowcaseAssistantKeyInvalid).And.NotContain("AIzaSyIntegrationTestKey");
     }
 
     [Fact]
@@ -125,7 +204,7 @@ public sealed class ShowcaseAuthorizationIntegrationTests
     [InlineData("page=0")]
     [InlineData("pageSize=51")]
     [InlineData("stage=Prototype")]
-    [InlineData("sort=trending")]
+    [InlineData("sort=invalid")]
     [InlineData("semesterId=invalid")]
     public async Task Discovery_InvalidQueryReturnsBadRequest(string query)
     {
@@ -176,6 +255,10 @@ public sealed class ShowcaseAuthorizationIntegrationTests
         ProjectLineageId = lineageId,
         DevelopmentStage = "Mvp"
     };
+
+    private static object PayloadFor(string path) => path.EndsWith("/reports", StringComparison.OrdinalIgnoreCase)
+        ? new CreateShowcaseReportRequest { Reason = "Other" }
+        : Payload(Guid.NewGuid());
 
     private HttpRequestMessage AuthorizedRequest(HttpMethod method, string path, string role, object? payload)
     {

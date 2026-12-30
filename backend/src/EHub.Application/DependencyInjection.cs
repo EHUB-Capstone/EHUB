@@ -26,6 +26,7 @@ using EHub.Application.Features.ProjectData.GetProjectData;
 using EHub.Application.Features.ProjectData.GetProjectDataDistribution;
 using EHub.Application.Features.ProjectData.GetProjectDataFilterOptions;
 using EHub.Application.Features.ProjectData.GetProjectDataTrends;
+using EHub.Application.Features.ProjectData.GetProjectEvidence;
 using EHub.Application.Features.ProjectData.GetProjectStartupIndustryHistory;
 using EHub.Application.Features.ProjectData.GetProjectDataSummary;
 using EHub.Application.Features.ProjectData.ExportProjectData;
@@ -56,6 +57,10 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddValidatorsFromAssembly(Assembly.GetExecutingAssembly());
+        services.AddScoped<EHub.Application.Features.Showcase.Reports.IShowcaseAutoReportScanner, EHub.Application.Features.Showcase.Reports.ShowcaseAutoReportScanner>();
+        services.AddScoped<EHub.Application.Features.Showcase.Reports.ShowcaseModerationRuleHandler>();
+        services.AddScoped<EHub.Application.Features.Showcase.Reports.ShowcaseRuleProposalHandler>();
+        services.AddScoped<EHub.Application.Features.Showcase.Reports.ShowcaseViolationCategoryQueryHandler>();
 
         services.AddScoped<IRegisterCommandHandler, RegisterCommandHandler>();
         services.AddScoped<IUpdateProfileCommandHandler, UpdateProfileCommandHandler>();
@@ -76,7 +81,14 @@ public static class DependencyInjection
         services.AddScoped<IRejectUserCommandHandler, RejectUserCommandHandler>();
         services.AddScoped<IUserManagementHandler, UserManagementHandler>();
         services.AddScoped<EHub.Application.Features.Admin.Users.ImportLecturers.ILecturerImportHandler, EHub.Application.Features.Admin.Users.ImportLecturers.LecturerImportHandler>();
-        services.AddScoped<EHub.Application.Features.Admin.Mentors.IMentorAdminHandler, EHub.Application.Features.Admin.Mentors.MentorAdminHandler>();
+        services.AddScoped<EHub.Application.Features.Admin.Mentors.MentorAdminHandler>();
+        services.AddScoped<EHub.Application.Features.Admin.Mentors.IMentorAdminHandler>(provider =>
+            provider.GetRequiredService<EHub.Application.Features.Admin.Mentors.MentorAdminHandler>());
+        services.AddScoped<EHub.Application.Common.Interfaces.Services.MentorRankingExecution>();
+        services.AddScoped<EHub.Application.Features.Admin.Mentors.AllocationJobs.IMentorAllocationJobHandler,
+            EHub.Application.Features.Admin.Mentors.AllocationJobs.MentorAllocationJobHandler>();
+        services.AddScoped<EHub.Application.Features.Admin.Mentors.AllocationJobs.IMentorAllocationJobProcessor,
+            EHub.Application.Features.Admin.Mentors.AllocationJobs.MentorAllocationJobProcessor>();
         services.AddScoped<EHub.Application.Features.Admin.MentorProfiles.IMentorProfileHandler, EHub.Application.Features.Admin.MentorProfiles.MentorProfileHandler>();
 
         services.AddScoped<IGetAdminDashboardQueryHandler, GetAdminDashboardQueryHandler>();
@@ -85,6 +97,19 @@ public static class DependencyInjection
         services.AddScoped<ITrackingQueryHandler, TrackingQueryHandler>();
         services.AddScoped<ITeamRankingQueryHandler, TeamRankingQueryHandler>();
         services.AddScoped<EHub.Application.Features.Chat.ChatReadAccessHandler>();
+        services.AddScoped<EHub.Application.Features.Chat.GetMyChatGroups.IGetMyChatGroupsQueryHandler, EHub.Application.Features.Chat.GetMyChatGroups.GetMyChatGroupsQueryHandler>();
+        services.AddScoped<EHub.Application.Features.Chat.GetChatMessages.IGetChatMessagesQueryHandler, EHub.Application.Features.Chat.GetChatMessages.GetChatMessagesQueryHandler>();
+        services.AddScoped<EHub.Application.Features.Chat.GetChatMembers.IGetChatMembersQueryHandler, EHub.Application.Features.Chat.GetChatMembers.GetChatMembersQueryHandler>();
+        services.AddScoped<EHub.Application.Features.Chat.UpdateChatNickname.IUpdateChatNicknameCommandHandler, EHub.Application.Features.Chat.UpdateChatNickname.UpdateChatNicknameCommandHandler>();
+        services.AddScoped<EHub.Application.Features.Chat.MarkChatRead.IMarkChatReadCommandHandler, EHub.Application.Features.Chat.MarkChatRead.MarkChatReadCommandHandler>();
+        services.AddScoped<EHub.Application.Features.Chat.ChatWriterResolver>();
+        services.AddScoped<EHub.Application.Features.Chat.ChatMentionResolver>();
+        services.AddScoped<EHub.Application.Features.Chat.ChatBroadcaster>();
+        services.AddScoped<EHub.Application.Features.Chat.SendChatMessage.ISendChatMessageCommandHandler, EHub.Application.Features.Chat.SendChatMessage.SendChatMessageCommandHandler>();
+        services.AddScoped<EHub.Application.Features.Chat.EditChatMessage.IEditChatMessageCommandHandler, EHub.Application.Features.Chat.EditChatMessage.EditChatMessageCommandHandler>();
+        services.AddScoped<EHub.Application.Features.Chat.RevokeChatMessage.IRevokeChatMessageCommandHandler, EHub.Application.Features.Chat.RevokeChatMessage.RevokeChatMessageCommandHandler>();
+        services.AddScoped<EHub.Application.Features.Chat.ReactChatMessage.IReactChatMessageCommandHandler, EHub.Application.Features.Chat.ReactChatMessage.ReactChatMessageCommandHandler>();
+        services.AddScoped<EHub.Application.Features.Chat.UploadChatAttachment.IUploadChatAttachmentCommandHandler, EHub.Application.Features.Chat.UploadChatAttachment.UploadChatAttachmentCommandHandler>();
         services.AddScoped<EHub.Application.Features.Workspaces.StudentPreviousScores.StudentPreviousScoresHandler>();
         services.AddScoped<IGetProjectDataQueryHandler, GetProjectDataQueryHandler>();
         services.AddScoped<IGetProjectDataFilterOptionsQueryHandler, GetProjectDataFilterOptionsQueryHandler>();
@@ -92,6 +117,7 @@ public static class DependencyInjection
         services.AddScoped<IGetProjectDataDistributionQueryHandler, GetProjectDataDistributionQueryHandler>();
         services.AddScoped<IGetProjectDataTrendsQueryHandler, GetProjectDataTrendsQueryHandler>();
         services.AddScoped<IGetProjectAchievementHistoryQueryHandler, GetProjectAchievementHistoryQueryHandler>();
+        services.AddScoped<IGetProjectEvidenceQueryHandler, GetProjectEvidenceQueryHandler>();
         services.AddScoped<IUpdateProjectAchievementsCommandHandler, UpdateProjectAchievementsCommandHandler>();
         services.AddScoped<IGetProjectStartupIndustryHistoryQueryHandler, GetProjectStartupIndustryHistoryQueryHandler>();
         services.AddScoped<IUpdateProjectStartupIndustriesCommandHandler, UpdateProjectStartupIndustriesCommandHandler>();
@@ -108,6 +134,7 @@ public static class DependencyInjection
         services.AddScoped<ISynchronizeSubjectCheckpointsHandler, SynchronizeSubjectCheckpointsHandler>();
         services.AddScoped<ISubjectRoadmapHandler, SubjectRoadmapHandler>();
         services.AddScoped<ISubjectRubricHandler, SubjectRubricHandler>();
+        services.AddScoped<EHub.Application.Features.Workspaces.CheckpointFeedback.TechnicalReviewTemplateHandler>();
         services.AddScoped<IStartupIndustryManagementHandler, StartupIndustryManagementHandler>();
         services.AddScoped<IMentorProfileHandler, MentorProfileHandler>();
         services.AddScoped<EHub.Application.Features.Mentoring.UploadCv.IAdminMentorCvUploadHandler,
@@ -153,6 +180,7 @@ public static class DependencyInjection
         services.AddScoped<EHub.Application.Features.Teams.ManageTeams.ITeamManagementHandler, EHub.Application.Features.Teams.ManageTeams.TeamManagementHandler>();
         services.AddScoped<EHub.Application.Features.Teams.Continuations.ITeamContinuationService, EHub.Application.Features.Teams.Continuations.TeamContinuationService>();
         services.AddScoped<EHub.Application.Features.Teams.Lineage.ITeamLineageHandler, EHub.Application.Features.Teams.Lineage.TeamLineageHandler>();
+        services.AddScoped<EHub.Application.Features.Teams.FeedbackOverview.ITeamFeedbackOverviewHandler, EHub.Application.Features.Teams.FeedbackOverview.TeamFeedbackOverviewHandler>();
         services.AddScoped<EHub.Application.Features.Teams.MentorAssignments.IMentorAssignmentHandler, EHub.Application.Features.Teams.MentorAssignments.MentorAssignmentHandler>();
         services.AddScoped<EHub.Application.Features.Teams.TeamProposals.ITeamProposalHandler, EHub.Application.Features.Teams.TeamProposals.TeamProposalHandler>();
         services.AddScoped<EHub.Application.Features.Teams.TeamFormations.ITeamFormationHandler, EHub.Application.Features.Teams.TeamFormations.TeamFormationHandler>();
@@ -171,9 +199,15 @@ public static class DependencyInjection
         services.AddScoped<EHub.Application.Features.Workspaces.CheckpointFeedback.ICheckpointFeedbackHandler, EHub.Application.Features.Workspaces.CheckpointFeedback.CheckpointFeedbackHandler>();
         // CheckpointSummarySettings, the summarizer and the text extractor are registered by Infrastructure.
         services.AddScoped<EHub.Application.Features.Workspaces.CheckpointSummaries.ICheckpointSummaryHandler, EHub.Application.Features.Workspaces.CheckpointSummaries.CheckpointSummaryHandler>();
+        services.AddScoped<EHub.Application.Features.Workspaces.ReviewDesk.IReviewDeskHandler, EHub.Application.Features.Workspaces.ReviewDesk.ReviewDeskHandler>();
+        services.AddScoped<EHub.Application.Features.Workspaces.CheckpointSummaries.ICheckpointSummaryDiagnosticsHandler, EHub.Application.Features.Workspaces.CheckpointSummaries.CheckpointSummaryDiagnosticsHandler>();
+        services.AddScoped<EHub.Application.Features.Workspaces.CheckpointSummaries.ICheckpointSummaryFeedbackHandler, EHub.Application.Features.Workspaces.CheckpointSummaries.CheckpointSummaryFeedbackHandler>();
         services.AddScoped<EHub.Application.Features.Workspaces.CheckpointSummaries.ICheckpointSummaryGenerator, EHub.Application.Features.Workspaces.CheckpointSummaries.CheckpointSummaryGenerator>();
         services.AddScoped<EHub.Application.Features.Workspaces.CheckpointSummaries.ICheckpointSummaryPreviewer, EHub.Application.Features.Workspaces.CheckpointSummaries.CheckpointSummaryPreviewer>();
         services.AddScoped<EHub.Application.Features.Workspaces.CheckpointSummaries.CheckpointFileText>();
+        services.AddScoped<EHub.Application.Features.Workspaces.CheckpointSummaries.ICheckpointFigureHistoryHandler, EHub.Application.Features.Workspaces.CheckpointSummaries.CheckpointFigureHistoryHandler>();
+        services.AddScoped<EHub.Application.Features.Workspaces.CheckpointSummaries.ICheckpointVersionChangesHandler, EHub.Application.Features.Workspaces.CheckpointSummaries.CheckpointVersionChangesHandler>();
+        services.AddScoped<EHub.Application.Features.Workspaces.CheckpointSummaries.ICheckpointProgressHandler, EHub.Application.Features.Workspaces.CheckpointSummaries.CheckpointProgressHandler>();
 
         services.AddScoped<EHub.Application.Features.Workspaces.CheckpointEvaluations.ICheckpointEvaluationHandler, EHub.Application.Features.Workspaces.CheckpointEvaluations.CheckpointEvaluationHandler>();
         services.AddScoped<EHub.Application.Features.Workspaces.CourseAssessmentEvaluations.ICourseAssessmentEvaluationHandler, EHub.Application.Features.Workspaces.CourseAssessmentEvaluations.CourseAssessmentEvaluationHandler>();
@@ -184,6 +218,16 @@ public static class DependencyInjection
         services.AddScoped<EHub.Application.Features.Showcase.Moderation.IShowcaseModerationHandler, EHub.Application.Features.Showcase.Moderation.ShowcaseModerationHandler>();
         services.AddScoped<EHub.Application.Features.Showcase.Query.IShowcaseQueryHandler, EHub.Application.Features.Showcase.Query.ShowcaseQueryHandler>();
         services.AddScoped<EHub.Application.Features.Showcase.Discovery.IGetShowcasesQueryHandler, EHub.Application.Features.Showcase.Discovery.GetShowcasesQueryHandler>();
+        services.AddScoped<EHub.Application.Features.Showcase.Featured.IShowcaseFeaturedHandler, EHub.Application.Features.Showcase.Featured.ShowcaseFeaturedHandler>();
+        services.AddScoped<EHub.Application.Features.Showcase.Upvote.IShowcaseUpvoteHandler, EHub.Application.Features.Showcase.Upvote.ShowcaseUpvoteHandler>();
+        services.AddScoped<EHub.Application.Features.Showcase.Views.IShowcaseViewHandler, EHub.Application.Features.Showcase.Views.ShowcaseViewHandler>();
+        services.AddScoped<EHub.Application.Features.Showcase.Insights.IShowcaseInsightsHandler, EHub.Application.Features.Showcase.Insights.ShowcaseInsightsHandler>();
+        services.AddScoped<EHub.Application.Features.Showcase.Comments.IShowcaseCommentHandler, EHub.Application.Features.Showcase.Comments.ShowcaseCommentHandler>();
+        services.AddScoped<EHub.Application.Features.Showcase.Reports.IShowcaseReportHandler, EHub.Application.Features.Showcase.Reports.ShowcaseReportHandler>();
+        services.AddScoped<EHub.Application.Features.Showcase.Assistant.IShowcaseAssistantHandler, EHub.Application.Features.Showcase.Assistant.ShowcaseAssistantHandler>();
+        services.AddScoped<EHub.Application.Features.Showcase.Assistant.ShowcaseAssistantKeyHandler>();
+        services.AddScoped<EHub.Application.Features.Showcase.Assistant.IShowcaseAssistantKeyHandler>(provider => provider.GetRequiredService<EHub.Application.Features.Showcase.Assistant.ShowcaseAssistantKeyHandler>());
+        services.AddScoped<EHub.Application.Features.Showcase.Assistant.IStoredShowcaseAssistantKey>(provider => provider.GetRequiredService<EHub.Application.Features.Showcase.Assistant.ShowcaseAssistantKeyHandler>());
 
 
         services.AddScoped<EHub.Application.Common.Interfaces.Authorization.IPermissionService, EHub.Application.Common.Services.Authorization.PermissionService>();

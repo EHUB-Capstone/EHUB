@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>J4U - Checkpoint 1 Report (long)</title>
+<style>
+  @page { size: A4; margin: 22mm 20mm 22mm 20mm; }
+  body { font-family: Arial, "Segoe UI", sans-serif; font-size: 11pt; line-height: 1.55; color: #111; }
+  h1 { font-size: 20pt; margin: 0 0 8pt 0; }
+  h2 { font-size: 15pt; margin: 18pt 0 6pt 0; }
+  h3 { font-size: 12pt; margin: 12pt 0 4pt 0; }
+  p { margin: 4pt 0 6pt 0; }
+  ul { margin: 4pt 0 6pt 0; padding-left: 20pt; }
+  li { margin: 2pt 0; }
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt 0; }
+  th, td { border: 1px solid #888; padding: 4pt 6pt; text-align: left; vertical-align: top; font-size: 10.5pt; }
+  th { background: #eee; }
+  .pb { page-break-before: always; }
+  .cover { text-align: center; padding-top: 70pt; }
+  .cover h1 { font-size: 26pt; }
+  .cover p { margin: 6pt 0; }
+  .cover .members { display: inline-block; text-align: left; margin-top: 14pt; }
+  .caption { font-size: 10pt; color: #333; margin: 2pt 0 8pt 0; }
+</style>
+</head>
+<body>
+
+<!-- PAGE 1: cover -->
+<div class="cover">
+  <h1>J4U – STUDENT FREELANCE MARKETPLACE</h1>
+  <p><b>CHECKPOINT 1 REPORT – FULL VERSION WITH RESEARCH RECORDS</b></p>
+  <p>Course code: EXE101</p>
+  <p>Semester: Fall 2026</p>
+  <p>Group Name: J4U</p>
+  <p>Startup Idea: a trusted two-sided platform where students find safe short-term jobs and small businesses find reliable part-time help.</p>
+  <p>Startup Field: HRTech – student freelance marketplace</p>
+  <div class="members">
+    <p>Nguyen Minh Anh – CEO / Team Leader</p>
+    <p>Tran Quoc Bao – CTO</p>
+    <p>Le Thu Ha – CMO / Research Lead</p>
+    <p>Pham Gia Huy – Product and UX Designer</p>
+    <p>Vo Khanh Linh – Operations and Partnerships</p>
+  </div>
+  <p style="margin-top:30pt">Ho Chi Minh City, November 2026</p>
+</div>
+
+<!-- PAGE 2: executive summary -->
+<div class="pb">
+<h2>1. Executive Summary</h2>
+<p>J4U is a web-based two-sided marketplace that matches university students in Ho Chi Minh City with small businesses and individuals who need short-term help, such as event staff, tutors, content helpers and delivery support. J4U removes the two problems that make short-term work risky today: job posts that cannot be trusted, and payments that arrive late or not in full.</p>
+<p>During this checkpoint the team surveyed 120 students, interviewed 12 small business owners, built a working web prototype and ran a three-week pilot. The pilot reached 85 student accounts and 30 job posts, and 14 jobs were completed with a verified business and a verified student on both sides.</p>
+<p>The research confirms that trust, not the number of jobs, is the main problem to solve. The main open item is automated student ID verification: it is not built yet, and the team checks profiles by hand until it is ready.</p>
+
+<h2>2. Startup Idea</h2>
+<h3>2.1 What J4U does</h3>
+<p>J4U is a trusted marketplace for short-term work. A small business posts a job with its pay and time. Verified students apply, both sides confirm the job and the payment on the platform, and both sides rate each other afterwards. The rating history and the verification make every next job safer than the last one.</p>
+<h3>2.2 Target users</h3>
+<ul>
+  <li><b>Students:</b> full-time university students in Ho Chi Minh City who want flexible income from jobs of two to eight hours, such as event staff, tutoring, content support and shop help.</li>
+  <li><b>Small businesses and individuals:</b> cafés, shops, event organisers, tutoring centres and online sellers who need reliable part-time help at short notice.</li>
+</ul>
+</div>
+
+<!-- PAGE 3 -->
+<div class="pb">
+<h3>2.3 Value proposition</h3>
+<p>For students, J4U offers employers whose accounts are checked, clear pay terms before accepting a job, a confirmation record when the payment is made, and a rating history that grows with every completed job.</p>
+<p>For businesses, J4U offers student profiles with a verified university and student ID, fast matching because applicants are already filtered, and a ratings history that shows who is reliable before the business hires.</p>
+<h3>2.4 How J4U works</h3>
+<table>
+  <tr><th>Step</th><th>What happens</th></tr>
+  <tr><td>1</td><td>A business posts a job with the pay, the date and the number of hours.</td></tr>
+  <tr><td>2</td><td>The J4U team checks the business account before the post goes live.</td></tr>
+  <tr><td>3</td><td>Verified students apply, and the business chooses one or more students.</td></tr>
+  <tr><td>4</td><td>Both sides confirm the job terms before the work, and the payment after it.</td></tr>
+  <tr><td>5</td><td>Both sides rate each other, which builds the trust history of each profile.</td></tr>
+</table>
+<h3>2.5 What is innovative</h3>
+<p>The innovation of J4U is a two-sided trust system. Existing channels check only one side or none at all. J4U verifies the student and the business, records the agreed pay, and keeps one rating history for both. The table compares J4U with the two channels students use today.</p>
+<p>Facebook job groups offer short-term jobs but check neither side and record no pay terms. General job boards offer few short-term jobs, check only companies and record no pay terms. J4U offers short-term jobs, checks both sides and records the agreed pay.</p>
+</div>
+
+<!-- PAGE 4: problem -->
+<div class="pb">
+<h2>3. Problem Identification and Research</h2>
+<h3>3.1 Problem statement</h3>
+<p>Students who need flexible income and small businesses that need short-term staff have no trusted place to meet. Today they use Facebook groups and word of mouth, where unreliable job information, fake posts and late payment are common. A student who is cheated once often stops looking for short-term work, and a business that is let down once stops hiring students.</p>
+<h3>3.2 Research methods</h3>
+<ul>
+  <li>Pilot survey on Google Forms with 120 students from three universities in Ho Chi Minh City, open for eight days.</li>
+  <li>Interviews with 12 owners of small businesses: cafés, shops, event teams and tutoring centres.</li>
+  <li>Observation of six Facebook job groups for 14 days. The team counted 214 job posts, of which 37 gave no pay information.</li>
+</ul>
+<h3>3.3 Survey findings</h3>
+<p>Pilot survey (n = 120 students in Ho Chi Minh City): 72% want flexible short-term jobs, 58% found their last job through Facebook groups, 41% met a fake or unclear job post, and 35% were paid late or not in full.</p>
+<table>
+  <tr><th>Metric</th><th>Result</th></tr>
+  <tr><td>Students who want flexible short-term jobs</td><td>72% (86 of 120)</td></tr>
+  <tr><td>Students who found their last job through Facebook groups</td><td>58% (70 of 120)</td></tr>
+  <tr><td>Students who met a fake or unclear job post</td><td>41% (49 of 120)</td></tr>
+  <tr><td>Students who were paid late or not in full</td><td>35% (42 of 120)</td></tr>
+</table>
+<p class="caption">Table 1. Student survey results.</p>
+</div>
+
+<!-- PAGE 5 -->
+<div class="pb">
+<h3>3.4 Interview findings</h3>
+<p>Nine of the 12 business owners said that finding reliable short-term staff takes more than two days. Seven of the 12 had at least one worker who did not show up. Ten of the 12 said they would use a platform that shows verified students and past ratings, and would pay a small commission for it.</p>
+<table>
+  <tr><th>Metric</th><th>Result</th></tr>
+  <tr><td>Owners who need more than two days to find reliable staff</td><td>9 of 12</td></tr>
+  <tr><td>Owners with at least one worker who did not show up</td><td>7 of 12</td></tr>
+  <tr><td>Owners who would use a platform with verified students</td><td>10 of 12</td></tr>
+</table>
+<p class="caption">Table 2. Business owner interview results.</p>
+<h3>3.5 Key insights</h3>
+<p>Insight 1: 41% of students met a fake or unclear job post → trust, not the number of jobs, is the main problem to solve.</p>
+<p>Insight 2: 58% found their last job through Facebook groups → students already look for jobs online, so J4U does not have to change their habit, only make the channel safer.</p>
+<p>Insight 3: 7 of 12 business owners were let down by a worker who did not show up → both sides need a rating history, not only the students.</p>
+<p>Insight 4: 37 of 214 group posts gave no pay information → recording the agreed pay on the platform removes the most common source of disputes.</p>
+<h3>3.6 Problem validation</h3>
+<p>The survey, the interviews and the observation point to the same problem from three directions: students cannot tell a good job from a fake one, and businesses cannot tell a reliable student from an unreliable one. The team therefore concluded that the problem is real and that a two-sided trust system is the right solution to test with a prototype.</p>
+</div>
+
+<!-- PAGE 6: solution -->
+<div class="pb">
+<h2>4. Solution and Prototype</h2>
+<h3>4.1 Prototype scope</h3>
+<p>The prototype is a web application with the core features needed to test the idea with real users:</p>
+<ul>
+  <li>Sign-up for students and businesses with a profile for each side.</li>
+  <li>Job posting with pay, date, hours and location.</li>
+  <li>Application and acceptance flow, including confirmation of the job terms.</li>
+  <li>Student ID and business account verification, done by hand in this version.</li>
+  <li>Ratings after each job, for both the student and the business.</li>
+  <li>Report and blacklist tools for fake posts and for workers who do not show up.</li>
+</ul>
+<h3>4.2 Pilot results</h3>
+<p>The team opened the prototype to students and businesses for three weeks.</p>
+<table>
+  <tr><th>Metric</th><th>Result</th></tr>
+  <tr><td>Student accounts</td><td>85</td></tr>
+  <tr><td>Business accounts</td><td>18</td></tr>
+  <tr><td>Job posts</td><td>30</td></tr>
+  <tr><td>Applications from students</td><td>112</td></tr>
+  <tr><td>Jobs completed in the pilot</td><td>14</td></tr>
+  <tr><td>Average rating of completed jobs</td><td>4.6 out of 5</td></tr>
+  <tr><td>Total pay value of the completed jobs</td><td>6.3 million VND</td></tr>
+</table>
+<p class="caption">Table 3. Pilot results.</p>
+<p>Of the 85 student accounts, 62% joined through classroom sessions, 24% through Facebook posts and 12% through friends.</p>
+<p>All 14 completed jobs were rated by both sides, and none ended in a payment dispute.</p>
+<p>The pilot filled 14 of the 30 job posts within three weeks, and all 18 business accounts were checked by hand before their first post.</p>
+<h3>4.3 Technology</h3>
+<p>The prototype uses a React front end and a PostgreSQL database on one cloud server. This keeps the running cost low while the team learns from real users, and the same code base can grow into the full product.</p>
+</div>
+
+<!-- PAGE 7: market and model -->
+<div class="pb">
+<h2>5. Market and Business Model</h2>
+<h3>5.1 Market</h3>
+<p>The market size below comes from public university statistics and from team estimates. The pilot results will be used to improve the estimates.</p>
+<table>
+  <tr><th>Market level</th><th>Size</th></tr>
+  <tr><td>Students in Ho Chi Minh City</td><td>about 600,000</td></tr>
+  <tr><td>Students who look for part-time work during the semester</td><td>about 150,000</td></tr>
+  <tr><td>Active students planned for the first year after launch</td><td>3,000</td></tr>
+</table>
+<h3>5.2 Business model</h3>
+<ul>
+  <li>Commission of 10% of the pay of every completed job. The commission was waived during the pilot.</li>
+  <li>Verified business plan of 199,000 VND per month for businesses that post more than 10 jobs per month.</li>
+  <li>Featured job posts at 30,000 VND each.</li>
+</ul>
+<p>During the pilot, payments were made directly between the business and the student, and J4U recorded the confirmation from both sides. The commission starts in the first month after launch.</p>
+<p>Paying customers outside the team: 0.</p>
+<p>Revenue so far is 0 VND, because the commission was waived during the pilot.</p>
+<h3>5.3 Costs and use of funds</h3>
+<table>
+  <tr><th>Cost item</th><th>Per month</th></tr>
+  <tr><td>Hosting and domain</td><td>0.8 million VND</td></tr>
+  <tr><td>Verification and communication tools</td><td>0.6 million VND</td></tr>
+  <tr><td>Marketing materials for classroom sessions</td><td>1.0 million VND</td></tr>
+  <tr><td>Total fixed costs</td><td>2.4 million VND</td></tr>
+</table>
+<p class="caption">Table 4. Fixed costs.</p>
+<table>
+  <tr><th>Use of the course seed budget (15 million VND)</th><th>Share</th></tr>
+  <tr><td>Product development</td><td>45%</td></tr>
+  <tr><td>Marketing in classrooms</td><td>30%</td></tr>
+  <tr><td>Operations</td><td>25%</td></tr>
+</table>
+</div>
+
+<!-- PAGE 8: team -->
+<div class="pb">
+<h2>6. Team Roles &amp; Contribution</h2>
+<p>The team has five members. Each member owns one area and all decisions are discussed in the weekly meeting every Monday and recorded on the team Kanban board.</p>
+<p>Nguyen Minh Anh – CEO / Team Leader: leads the project, defines the problem statement, coordinates the team and led six of the 12 business interviews.</p>
+<p>Tran Quoc Bao – CTO: designed the system architecture and built the job posting, application and rating features of the prototype.</p>
+<p>Le Thu Ha – CMO / Research Lead: designed the survey, collected the 120 responses, analysed the results and ran the onboarding sessions for students.</p>
+<p>Pham Gia Huy – Product and UX Designer: designed the screens and tested them with 10 students before the pilot opened; the 12 usability issues found were fixed in one week.</p>
+<p>Vo Khanh Linh – Operations and Partnerships: recruited the 18 pilot businesses, checked every business account by hand and followed the 14 completed jobs.</p>
+<h3>6.1 Teamwork</h3>
+<p>The team met every Monday for 45 minutes during the checkpoint. Work was split into weekly tasks on a Kanban board, and every member presented the result of their area at the end of each week. Disagreements about scope were settled by the team leader after a short discussion, and the decision was written in the meeting notes.</p>
+</div>
+
+<!-- PAGE 9: progress -->
+<div class="pb">
+<h2>7. Progress and Next Steps</h2>
+<h3>7.1 Status of the work for this checkpoint</h3>
+<p>DONE: Problem research with 120 student responses and 12 business interviews.</p>
+<p>DONE: Web prototype is live with 30 job posts and 85 student accounts.</p>
+<p>DONE: Pilot with 18 businesses completed 14 jobs.</p>
+<p>DONE: Business model and pricing defined.</p>
+<p>DONE: Report and blacklist tools are live, and three fake test posts were blocked during the pilot.</p>
+<p>DONE: Two-sided rating is live and used for all 14 completed jobs.</p>
+<p>IN PROGRESS: Email notification when a student applies to a job.</p>
+<p>PENDING: Student ID verification is not built yet; profiles are checked by hand.</p>
+<h3>7.2 Next steps</h3>
+<p>Checkpoint 2 (weeks 3 to 6): build automatic student ID verification and the notification emails, and open the platform to 300 students.</p>
+<p>Checkpoint 3 (weeks 7 to 10): add online confirmation of payments and run a second pilot with 40 businesses.</p>
+
+<h2>8. Risks and Mitigation</h2>
+<p>Three main risks were identified: scams and fake posts, a shortage of jobs at launch, and payment disputes.</p>
+<table>
+  <tr><th>Risk</th><th>Mitigation</th></tr>
+  <tr><td>Scams and fake posts</td><td>Verify student IDs and business accounts, and add report and blacklist tools.</td></tr>
+  <tr><td>Too few jobs at launch</td><td>Recruit 20 businesses before opening the platform to more students, and post jobs from partner businesses first.</td></tr>
+  <tr><td>Payment disputes</td><td>Both sides confirm the pay terms before the job and the payment after it, and the platform keeps the record.</td></tr>
+</table>
+</div>
+
+<!-- PAGE 10: lessons and conclusion -->
+<div class="pb">
+<h2>9. Lessons Learned and Conclusion</h2>
+<h3>9.1 Lessons learned</h3>
+<p>Trust matters more than the number of jobs. Students and businesses both said that one bad experience is enough to stop using a channel, so the team decided to verify first and grow second.</p>
+<p>Talking to business owners in person gave more useful detail than the online survey. The interviews showed the no-show problem, which the student survey could not show.</p>
+<p>A small pilot is enough to learn. Fourteen completed jobs showed which steps of the flow confuse users, such as confirming the pay terms, long before the team had many users.</p>
+<h3>9.2 Conclusion</h3>
+<p>In this checkpoint the team validated the problem with 120 student responses and 12 business interviews, built a working prototype, and ran a pilot that completed 14 jobs with an average rating of 4.6 out of 5. The idea of a trusted two-sided marketplace for short-term student jobs is clear, the problem is supported by research, and every member of the team has a defined role. The next checkpoint will focus on automatic verification and on growing the number of students and businesses.</p>
+</div>
+
+<div class="pb">
+<h2>10. Detailed Interview Records (1 of 4)</h2>
+<p>This chapter records the 12 business interviews in full. Each interview lasted between 20 and 35 minutes and was held in person by two team members.</p>
+<h3>Interview 1 – Café owner, District 1</h3>
+<p><b>Business:</b> A small café with eight tables and four part-time staff.</p>
+<p><b>What happens today:</b> The owner needs two weekend staff each month and has lost two shifts to no-shows in the last quarter. Staff are found through a Facebook group, and the owner reads every profile by hand because several applicants gave wrong phone numbers.</p>
+<p><b>What the owner asked for:</b> The owner would pay a small commission if each student had a verified student card and a rating from earlier jobs, because a verified rating would remove most of the checking time.</p>
+<h3>Interview 2 – Event organiser, Binh Thanh</h3>
+<p><b>Business:</b> A team of six that runs weekend fairs and product launches.</p>
+<p><b>What happens today:</b> The team hires about ten students for each event and posts the job in three Facebook groups two days before. Fake replies and last-minute cancellations are the main cost, and two events started late because of them.</p>
+<p><b>What the owner asked for:</b> The organiser asked for a way to see how many jobs a student has finished and wants to message a group of students at once about the schedule.</p>
+<h3>Interview 3 – Tutoring centre, Thu Duc</h3>
+<p><b>Business:</b> A centre with 120 pupils and five teachers.</p>
+<p><b>What happens today:</b> The centre needs part-time assistants for homework sessions in the evening. It once paid an assistant in advance and the assistant never came back, so now the owner only hires people she knows.</p>
+<p><b>What the owner asked for:</b> The owner would use J4U if payments are confirmed on the platform after the work, and if a student has ratings from other tutoring centres.</p>
+
+</div>
+<div class="pb">
+<h2>10. Detailed Interview Records (2 of 4)</h2>
+<h3>Interview 4 – Online seller, Tan Binh</h3>
+<p><b>Business:</b> A seller of handmade candles with orders from social media.</p>
+<p><b>What happens today:</b> Packing help is needed in sale seasons, usually for two or three days. The seller worries that workers who see the stock may not be reliable and asked whether J4U records who worked on which day.</p>
+<p><b>What the owner asked for:</b> The seller liked the idea of a rating history and asked whether a worker can be blocked after a bad job.</p>
+<h3>Interview 5 – Shop owner, District 3</h3>
+<p><b>Business:</b> A clothing shop with one full-time employee.</p>
+<p><b>What happens today:</b> The owner pays cash on the day and has no record of what was agreed. Once a student said the pay was higher than the owner remembered, and the argument took an hour.</p>
+<p><b>What the owner asked for:</b> A record of the agreed pay that both sides confirm before the work was the feature the owner valued most.</p>
+<h3>Interview 6 – Café owner, District 7</h3>
+<p><b>Business:</b> A café near a university campus.</p>
+<p><b>What happens today:</b> A student did not show up on a busy Saturday and the owner lost a full day of sales. The owner could not tell whether the student had been cheated by another job or had simply changed their mind.</p>
+<p><b>What the owner asked for:</b> The owner wants a rating from the student's last three jobs and a way to report no-shows.</p>
+
+</div>
+<div class="pb">
+<h2>10. Detailed Interview Records (3 of 4)</h2>
+<h3>Interview 7 – Photographer, Phu Nhuan</h3>
+<p><b>Business:</b> A freelance photographer who needs assistants for outdoor shoots.</p>
+<p><b>What happens today:</b> Assistants are hired for half a day at a time. Most are found through friends, which limits the choice, and the photographer has no way to check whether a new person can carry heavy equipment or arrives on time.</p>
+<p><b>What the owner asked for:</b> The photographer would try J4U for two shoots and compare the result with the friends network.</p>
+<h3>Interview 8 – Bookstore owner, District 10</h3>
+<p><b>Business:</b> A second-hand bookstore with two staff.</p>
+<p><b>What happens today:</b> Students are needed to sort books during the exam season. The owner had one bad experience with a person who took books home and has been afraid to hire strangers since.</p>
+<p><b>What the owner asked for:</b> Verified student ID and a rating history were the two conditions the owner gave for hiring through a platform.</p>
+<h3>Interview 9 – Restaurant manager, District 5</h3>
+<p><b>Business:</b> A family restaurant with a lunch rush.</p>
+<p><b>What happens today:</b> Waiters are needed for lunch from Monday to Friday during university breaks. The manager already knows that many students want the shifts but cannot find them, and ads in the street bring too few people.</p>
+<p><b>What the owner asked for:</b> The manager asked whether J4U could show students who live near the restaurant.</p>
+
+</div>
+<div class="pb">
+<h2>10. Detailed Interview Records (4 of 4)</h2>
+<h3>Interview 10 – Event stage rental, Go Vap</h3>
+<p><b>Business:</b> A small company that sets up stages for school events.</p>
+<p><b>What happens today:</b> Setup crews of four to eight people are needed for one day. The company has been let down by crews that arrived with fewer people than promised and now books twice the number it needs.</p>
+<p><b>What the owner asked for:</b> The owner suggested a rule that students must confirm the job one day before, with a reminder from the platform.</p>
+<h3>Interview 11 – Language club leader, District 1</h3>
+<p><b>Business:</b> A volunteer club that runs weekend English sessions.</p>
+<p><b>What happens today:</b> The club hires two paid helpers each month for registration and room set-up. Pay is small, so the club avoids long contracts and prefers a platform where the pay and hours are written clearly.</p>
+<p><b>What the owner asked for:</b> The leader said the club would use J4U only if posting a job takes less than five minutes.</p>
+<h3>Interview 12 – Delivery shop owner, Thu Duc</h3>
+<p><b>Business:</b> A shop that sells snacks and delivers by motorbike.</p>
+<p><b>What happens today:</b> Part-time packers are needed in the evening. The owner posts in two groups each week and sees a lot of replies but only one in three people come, so the real cost of hiring is high.</p>
+<p><b>What the owner asked for:</b> The owner would pay a commission of ten percent of the pay if no-shows fall, and asked for a monthly summary of the jobs done.</p>
+
+</div>
+<div class="pb">
+<h2>11. Survey Analysis by Question (1 of 2)</h2>
+<p>This chapter analyses the eight questions of the student survey. The survey was open for eight days and received 120 valid responses.</p>
+<h3>Q1. Flexible short-term job</h3>
+<p>72% of the 120 students want a flexible short-term job during the semester. The answer was higher among students in their second and third year, who said that a fixed schedule does not fit their timetable. Fourth-year students were the least interested because they already work on their graduation project.</p>
+<h3>Q2. Where the last job was found</h3>
+<p>58% found their last job through Facebook groups, which makes it the most common channel by far. Friends and family came second and university notice boards came third. Only a few students had used a job website.</p>
+<h3>Q3. Fake or unclear job posts</h3>
+<p>41% had met a fake or unclear job post. The most common cases were a post that asked for a deposit, a post without a pay amount and a post whose contact person stopped answering after the student applied.</p>
+<h3>Q4. Late or incomplete payment</h3>
+<p>35% had been paid late or not in full. Students said that the usual reason was that the pay had never been written down, so the employer and the student remembered different amounts.</p>
+
+</div>
+<div class="pb">
+<h2>11. Survey Analysis by Question (2 of 2)</h2>
+<h3>Q5. Interest in verified businesses</h3>
+<p>81% said they would use a platform that verifies businesses. Students explained that they would accept a lower pay if they were sure that the employer is real and pays on the agreed day.</p>
+<h3>Q6. Typical length of a job</h3>
+<p>Most students want jobs of two to eight hours. Short evening shifts of two to four hours were requested most often, and full-day jobs were mostly requested for weekends.</p>
+<h3>Q7. Income wanted per month</h3>
+<p>Students want between one and three million VND per month from short-term jobs. Students who live with their family asked for the lower range, and students who rent a room asked for the higher range.</p>
+<h3>Q8. Most important feature</h3>
+<p>Verified employers were named as the most important feature, followed by a written pay agreement and a rating history. Students rarely asked for a chat function in the first version.</p>
+<p>Taken together, the answers show that students are not asking for more jobs. They are asking for jobs they can trust, and for a record of what was agreed. This matches the findings of the business interviews in chapter 10.</p>
+
+</div>
+<div class="pb">
+<h2>12. Competitor and Channel Analysis</h2>
+<p>This chapter compares J4U with the channels that students and small businesses use today. The comparison is based on the interviews and on the observation of six Facebook job groups.</p>
+<h3>Facebook job groups</h3>
+<p>Free to use and very active, which is why students use them. Posts are not checked, pay is often missing and there is no rating. The groups remain the main competitor because students already read them every day.</p>
+<h3>General job boards</h3>
+<p>Strong for full-time jobs and large companies, with verified employers. Short-term jobs are rare and the process of applying takes days, which does not fit a job of four hours next weekend.</p>
+<h3>Part-time job apps from other countries</h3>
+<p>Some apps match workers with shifts, but they are built for other markets, do not accept Vietnamese student cards and do not support payment in VND.</p>
+<h3>University notice boards and club pages</h3>
+<p>Trusted by students and free, but posts reach only one campus and disappear quickly. They are a good place to promote J4U in the first months.</p>
+<h3>Messaging groups of friends</h3>
+<p>The most reliable channel because everyone knows each other, but it limits the number of people a business can reach and gives new students no way in.</p>
+<h3>Staffing agencies</h3>
+<p>Reliable but expensive for a café or a small shop, and most agencies place workers for months, not for a few hours.</p>
+<p>No channel combines short-term jobs, verification of both sides and a record of the agreed pay. This is the gap that J4U is built for.</p>
+
+</div>
+<div class="pb">
+<h2>13. User Stories</h2>
+<p>The user stories below were written from the interviews and the survey and used to decide the scope of the MVP.</p>
+<table>
+  <tr><th>Story</th><th>Description</th></tr>
+  <tr><td>US1</td><td>As a Student, I want to see the pay, the date and the hours of a job before I apply, so that I can decide quickly without chatting with the employer.</td></tr>
+  <tr><td>US2</td><td>As a Student, I want to know that the business account has been checked, so that I am not afraid of fake posts or deposits.</td></tr>
+  <tr><td>US3</td><td>As a Student, I want to confirm the job terms on the platform before the work, so that the employer and I agree on the same pay.</td></tr>
+  <tr><td>US4</td><td>As a Student, I want to see a confirmation record after the payment, so that I have proof if the pay is late.</td></tr>
+  <tr><td>US5</td><td>As a Student, I want to build a rating history over several jobs, so that better employers choose me next time.</td></tr>
+  <tr><td>US6</td><td>As a Student, I want to report a post that looks fake, so that other students are warned.</td></tr>
+  <tr><td>US7</td><td>As a Business owner, I want to post a job in less than five minutes, so that I can use J4U during a busy week.</td></tr>
+  <tr><td>US8</td><td>As a Business owner, I want to see the university and student ID status of each applicant, so that I do not have to check every profile by hand.</td></tr>
+  <tr><td>US9</td><td>As a Business owner, I want to read the ratings of an applicant from earlier jobs, so that I can choose someone reliable.</td></tr>
+  <tr><td>US10</td><td>As a Business owner, I want to record the pay I promised and have the student confirm it, so that there is no argument about the amount later.</td></tr>
+  <tr><td>US11</td><td>As a Business owner, I want to report a student who did not show up, so that other businesses are warned.</td></tr>
+  <tr><td>US12</td><td>As a Team administrator, I want to check new business accounts before their first post goes live, so that the platform stays safe for students.</td></tr>
+</table>
+
+</div>
+<div class="pb">
+<h2>14. Weekly Progress Log</h2>
+<p>The team met every Monday. The log below records what each week produced.</p>
+<table>
+  <tr><th>Week</th><th>What the team did</th></tr>
+  <tr><td>Week 1</td><td>The team defined the problem statement and wrote the survey. Le Thu Ha tested the questions with five students and shortened the survey from 14 to eight questions.</td></tr>
+  <tr><td>Week 2</td><td>The survey opened on Google Forms and received 61 responses in four days. Nguyen Minh Anh and Vo Khanh Linh held the first four business interviews.</td></tr>
+  <tr><td>Week 3</td><td>The survey closed with 120 valid responses. The team held four more interviews and started to draw the first screens of the platform.</td></tr>
+  <tr><td>Week 4</td><td>The last four interviews were finished. The team compared the survey with the interviews and wrote the four insights of chapter 3. Tran Quoc Bao set up the cloud server and the database.</td></tr>
+  <tr><td>Week 5</td><td>Pham Gia Huy finished the screens for sign-up, job posting and applications. Tran Quoc Bao built the sign-up and job posting features.</td></tr>
+  <tr><td>Week 6</td><td>The application and acceptance flow was built. Ten students tested the screens and the team fixed the 12 usability issues they found.</td></tr>
+  <tr><td>Week 7</td><td>The rating feature and the report and blacklist tools were built. Vo Khanh Linh contacted the first 18 businesses for the pilot.</td></tr>
+  <tr><td>Week 8</td><td>The pilot opened. The team checked each new business account by hand and approved the first 30 job posts over the week.</td></tr>
+  <tr><td>Week 9</td><td>The pilot ran for its second week. Seven jobs were completed and the team collected ratings from both sides after each job.</td></tr>
+  <tr><td>Week 10</td><td>The pilot ended after three weeks with 14 completed jobs. The team wrote the report and prepared the presentation.</td></tr>
+</table>
+
+</div>
+<div class="pb">
+<h2>15. Pilot Job Log</h2>
+<p>The table lists the 14 jobs completed during the three weeks of the pilot. The pay is the amount agreed between the business and the student, and the rating is the one given by the business.</p>
+<table>
+  <tr><th>Job</th><th>Description</th><th>Agreed pay</th><th>Business rating</th></tr>
+  <tr><td>Job 1</td><td>Weekend café staff, four hours</td><td>450.000 VND</td><td>5 out of 5</td></tr>
+  <tr><td>Job 2</td><td>Event helper at a school fair, one day</td><td>300.000 VND</td><td>5 out of 5</td></tr>
+  <tr><td>Job 3</td><td>Packing help for an online shop, six hours</td><td>600.000 VND</td><td>4 out of 5</td></tr>
+  <tr><td>Job 4</td><td>Content helper for a shop fanpage, two weeks</td><td>350.000 VND</td><td>5 out of 5</td></tr>
+  <tr><td>Job 5</td><td>Evening homework assistant at a tutoring centre</td><td>500.000 VND</td><td>4 out of 5</td></tr>
+  <tr><td>Job 6</td><td>Photo assistant for an outdoor shoot, half a day</td><td>400.000 VND</td><td>5 out of 5</td></tr>
+  <tr><td>Job 7</td><td>Book sorting at a second-hand bookstore, one day</td><td>250.000 VND</td><td>5 out of 5</td></tr>
+  <tr><td>Job 8</td><td>Lunch waiter at a family restaurant, three hours</td><td>550.000 VND</td><td>4 out of 5</td></tr>
+  <tr><td>Job 9</td><td>Stage setup crew member, one day</td><td>300.000 VND</td><td>5 out of 5</td></tr>
+  <tr><td>Job 10</td><td>Registration desk helper at a club session</td><td>450.000 VND</td><td>5 out of 5</td></tr>
+  <tr><td>Job 11</td><td>Evening packer for a delivery shop, four hours</td><td>500.000 VND</td><td>4 out of 5</td></tr>
+  <tr><td>Job 12</td><td>Weekend café staff, five hours</td><td>600.000 VND</td><td>5 out of 5</td></tr>
+  <tr><td>Job 13</td><td>Event helper at a product launch, one day</td><td>400.000 VND</td><td>4 out of 5</td></tr>
+  <tr><td>Job 14</td><td>Packing help for a candle shop, two days</td><td>650.000 VND</td><td>4 out of 5</td></tr>
+</table>
+<p>Both the student and the business rated each job after the work.</p>
+
+</div>
+<div class="pb">
+<h2>16. Cost Log and Terms</h2>
+<p>The cost log lists every payment made by the team during the checkpoint.</p>
+<table>
+  <tr><th>Item</th><th>Amount</th></tr>
+  <tr><td>Hosting for the MVP, October</td><td>800.000 VND</td></tr>
+  <tr><td>Domain name for one year</td><td>300.000 VND</td></tr>
+  <tr><td>Verification and communication tools, October</td><td>600.000 VND</td></tr>
+  <tr><td>Printed flyers and posters for classroom sessions</td><td>1.000.000 VND</td></tr>
+  <tr><td>Survey incentives (small gifts for respondents)</td><td>500.000 VND</td></tr>
+  <tr><td>Hosting for the MVP, November</td><td>800.000 VND</td></tr>
+  <tr><td>Verification and communication tools, November</td><td>600.000 VND</td></tr>
+  <tr><td>Printed pilot reminders</td><td>200.000 VND</td></tr>
+</table>
+<h3>Terms used in this report</h3>
+<ul>
+  <li><b>MVP:</b> the first working version of J4U used to test the idea with real users.</li>
+  <li><b>Pilot:</b> the three weeks in which students and businesses used the MVP.</li>
+  <li><b>Verified:</b> a student or a business whose identity was checked by the team.</li>
+  <li><b>No-show:</b> a worker who accepted a job and did not come.</li>
+  <li><b>Commission:</b> the share of the pay that J4U keeps for each completed job.</li>
+</ul>
+
+</div>
+<div class="pb">
+<h2>18. Screens of the MVP (1 of 3)</h2>
+<p>This chapter describes the ten screens of the MVP. The screens were designed by Pham Gia Huy and tested with ten students before the pilot.</p>
+<h3>18.1 Student sign-up</h3>
+<p>The student signs up with a university email and uploads a photo of the student card. The screen shows three steps and tells the student that the profile will be checked within one day. The team added a short explanation of why the card is needed after two testers asked about it.</p>
+<h3>18.2 Business sign-up</h3>
+<p>The business gives its name, the type of business, the district and a phone number for the team to call. The screen explains that the first job post is approved after a short check, so the owner knows what to expect.</p>
+<h3>18.3 Job posting</h3>
+<p>The owner writes a title, the date, the start time, the number of hours, the pay and the number of students needed. The pay is a required field and cannot be left empty, because the research showed that missing pay is the most common source of disputes.</p>
+<h3>18.4 Job list</h3>
+<p>Students see the open jobs as cards with the pay, the date and the district at the top. A filter shows only jobs of up to four hours, and another filter shows jobs near the student's university.</p>
+
+</div>
+<div class="pb">
+<h2>18. Screens of the MVP (2 of 3)</h2>
+<h3>18.5 Job detail</h3>
+<p>The detail page shows the full description, the pay, the rating of the business and the number of jobs it has completed. A report button sits at the bottom of the page for posts that look fake.</p>
+<h3>18.6 Application</h3>
+<p>The student applies with one tap and may write a short message. The profile with the verified student card and the rating history is sent with the application.</p>
+<h3>18.7 Acceptance and job terms</h3>
+<p>The business chooses one or more students and both sides see a summary of the pay, the date and the hours. Each side presses a confirm button, and the job starts only when both have confirmed.</p>
+<h3>18.8 Payment confirmation</h3>
+<p>After the work the business marks the payment as made and the student confirms that it was received. J4U records both confirmations with the time, which gives the student a proof if the pay is late.</p>
+
+</div>
+<div class="pb">
+<h2>18. Screens of the MVP (3 of 3)</h2>
+<h3>18.9 Rating</h3>
+<p>Both sides give one to five stars and an optional comment. The rating is shown in the profile of each side and is used to sort applicants in the job list.</p>
+<h3>18.10 Report and blacklist</h3>
+<p>Students can report a post and businesses can report a student who did not show up. The team reviews each report within a day, and repeated reports lead to a blacklist.</p>
+
+</div>
+<div class="pb">
+<h2>19. Pilot Feedback (1 of 2)</h2>
+<p>During the pilot the team collected short comments after each job. The comments below were chosen to cover the main themes: trust, speed of posting, the location of jobs and the wish for messages.</p>
+<h3>19.1 Student, second year</h3>
+<p>I liked that I could see the pay before I applied. In the Facebook groups I always have to ask first and then the post disappears.</p>
+<h3>19.2 Student, third year</h3>
+<p>The verified badge on the business made me feel safer. I accepted a job at a café that I would not have taken from a group post.</p>
+<h3>19.3 Student, first year</h3>
+<p>The sign-up was long because I had to upload my student card. After that everything was quick.</p>
+<h3>19.4 Student, third year</h3>
+<p>I got paid on the day and pressed the confirm button. It felt good to have a record of it.</p>
+<h3>19.5 Student, second year</h3>
+<p>I would like to see the jobs near my dormitory first. The list shows all districts and I had to scroll.</p>
+<h3>19.6 Student, fourth year</h3>
+<p>Ratings are a good idea, but I have only one job so far, so my profile looks empty.</p>
+
+</div>
+<div class="pb">
+<h2>19. Pilot Feedback (2 of 2)</h2>
+<h3>19.7 Business owner, café</h3>
+<p>The student arrived on time and the rating from the earlier job helped me to choose. I will post again next month.</p>
+<h3>19.8 Business owner, shop</h3>
+<p>I like that the pay is written down and the student confirms it. It saves the argument at the end of the day.</p>
+<h3>19.9 Business owner, event team</h3>
+<p>I needed eight people and found five through J4U. I would like to message them all at once about the schedule.</p>
+<h3>19.10 Business owner, tutoring centre</h3>
+<p>Posting took four minutes. I would like to copy an old post for the next week.</p>
+<h3>19.11 Business owner, online shop</h3>
+<p>The report button gave me confidence. I did not need it, but I know it is there.</p>
+<h3>19.12 Business owner, restaurant</h3>
+<p>I would use J4U every week if there were more students near my district.</p>
+
+</div>
+<div class="pb">
+<h2>20. Launch Plan</h2>
+<p>The launch plan describes how the team will reach students and businesses after the checkpoint.</p>
+<h3>20.1 Classroom sessions</h3>
+<p>Visit ten classes in the first month after launch, show the MVP in five minutes and let students sign up with a QR code.</p>
+<h3>20.2 University pages</h3>
+<p>Post on the official pages of three universities with the permission of the lecturers and show the ratings of the pilot jobs.</p>
+<h3>20.3 Business partners</h3>
+<p>Ask the 18 pilot businesses to post one job each month and to recommend J4U to two other owners.</p>
+<h3>20.4 Referral reward</h3>
+<p>A student who brings a friend who completes a first job receives a small discount on a future service.</p>
+<h3>20.5 Content</h3>
+<p>Publish short stories about completed jobs on the J4U fanpage twice a week, with the permission of both sides.</p>
+<h3>20.6 Measurement</h3>
+<p>Count each week the number of new students, new businesses, posts, completed jobs and ratings, and review the numbers every Monday.</p>
+
+</div>
+<div class="pb">
+<h2>Appendix Z. Demo Material</h2>
+<p>Demo video of the MVP: link to be updated after editing.</p>
+<p>Screenshots of the job flow: add screenshots here.</p>
+</div>
+
+</body>
+</html>

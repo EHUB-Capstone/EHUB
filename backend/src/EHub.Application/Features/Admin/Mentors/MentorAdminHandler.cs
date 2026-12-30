@@ -16,6 +16,7 @@ using EHub.Shared.Results;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace EHub.Application.Features.Admin.Mentors;
 
@@ -26,12 +27,16 @@ public sealed class MentorAdminHandler(
     IDateTimeProvider dateTimeProvider,
     IUnitOfWork unitOfWork,
     ILogger<MentorAdminHandler> logger,
-    IMentorRecommendationRanker? recommendationRanker = null) : IMentorAdminHandler
+    IMentorRecommendationRanker? recommendationRanker = null,
+    IOptions<MentorAllocationOptions>? allocationOptions = null) : IMentorAdminHandler
 {
     private const long MaximumFileSize = 5 * 1024 * 1024;
     private static readonly TimeSpan SessionLifetime = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan ProcessingLease = TimeSpan.FromMinutes(5);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    /// <summary>Why the last AI ranking of this handler instance failed; lets the background job decide whether a retry can help.</summary>
+    public MentorFitFailure? LastRankingFailure { get; private set; }
 
     public Task<Result<(byte[] FileBytes, string ContentType, string FileName)>> GetTemplateAsync(CancellationToken cancellationToken = default)
     {
@@ -422,9 +427,16 @@ public sealed class MentorAdminHandler(
         return Result.Success(new MentorSemesterClassListResponse { Classes = rows });
     }
 
-    public async Task<Result<MentorAllocationPreviewResponse>> PreviewAllocationAsync(PreviewMentorAllocationRequest request, CancellationToken cancellationToken = default)
+    public Task<Result<MentorAllocationPreviewResponse>> PreviewAllocationAsync(PreviewMentorAllocationRequest request, CancellationToken cancellationToken = default)
     {
-        if (!TryGetAdminId(out var adminId)) return Failure<MentorAllocationPreviewResponse>(ErrorCodes.CommonUnauthorizedError, "An authenticated administrator is required.");
+        if (!TryGetAdminId(out var adminId)) return Task.FromResult(Failure<MentorAllocationPreviewResponse>(ErrorCodes.CommonUnauthorizedError, "An authenticated administrator is required."));
+        return PreviewAllocationForAdminAsync(request, adminId, cancellationToken);
+    }
+
+    // Called by the durable job processor after re-checking the submitting administrator's current access.
+    internal async Task<Result<MentorAllocationPreviewResponse>> PreviewAllocationForAdminAsync(
+        PreviewMentorAllocationRequest request, Guid adminId, CancellationToken cancellationToken)
+    {
         if (!TryParseStrategy(request.Strategy, out var strategy))
             return Failure<MentorAllocationPreviewResponse>(ErrorCodes.MentorAllocationInvalid, $"The allocation strategy must be {MentorAllocationStrategies.Balanced}, {MentorAllocationStrategies.Random} or {MentorAllocationStrategies.Ai}.");
         if (request.SemesterId == Guid.Empty || !await context.Semesters.AsNoTracking().AnyAsync(item => item.Id == request.SemesterId, cancellationToken))
@@ -444,6 +456,10 @@ public sealed class MentorAdminHandler(
         var teams = await context.Teams.AsNoTracking().Where(item => classIds.Contains(item.ClassId) && item.Status == TeamStatus.Active)
             .OrderBy(item => item.TeamCode).Select(item => new AllocationTeam(item.Id, item.ClassId, item.TeamCode, item.TeamName)).ToListAsync(cancellationToken);
         if (teams.Count == 0) return Failure<MentorAllocationPreviewResponse>(ErrorCodes.MentorAllocationInvalid, "The selected classes have no active teams.");
+
+        var semesterTeamCount = await context.Teams.AsNoTracking().CountAsync(item =>
+            item.Class.SemesterId == request.SemesterId && item.Class.Status == ClassStatus.Active &&
+            item.Status == TeamStatus.Active, cancellationToken);
 
         var mentors = await context.MentorProfiles.AsNoTracking()
             .Where(profile => profile.Status == MentorProfileStatus.Active && profile.User.Status == UserStatus.Active &&
@@ -504,28 +520,43 @@ public sealed class MentorAdminHandler(
             .Concat(excluded.Select(item => new AllocationExistingAssignment(item.TeamId, Guid.Empty, item.Slot)))
             .ToArray();
         IReadOnlyDictionary<Guid, IReadOnlyDictionary<Guid, MentorFitRanking>>? rankings = null;
+        // With the AI strategy, the server may fill the IT (Academic) slot without AI so only business mentors are sent to the model.
+        var academicStrategy = strategy == AllocationStrategy.Ai
+            ? (allocationOptions?.Value ?? new MentorAllocationOptions()).AcademicStrategy : AllocationStrategy.Ai;
+        LastRankingFailure = null;
         if (strategy == AllocationStrategy.Ai)
         {
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            deadline.CancelAfter(TimeSpan.FromSeconds(45));
+            deadline.CancelAfter(recommendationRanker is IBatchMentorRecommendationRanker batch
+                ? batch.RequestTimeout : TimeSpan.FromSeconds(45));
             try
             {
-                rankings = await RankAllocationAsync(teams, mentors, engineExisting, deadline.Token);
+                IReadOnlyCollection<AllocationMentor> aiMentors = academicStrategy == AllocationStrategy.Ai
+                    ? mentors : mentors.Where(mentor => mentor.Type == MentorType.Enterprise).ToArray();
+                rankings = await RankAllocationAsync(teams, aiMentors, engineExisting, deadline.Token);
                 deadline.Token.ThrowIfCancellationRequested();
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
+                LastRankingFailure = MentorFitFailure.Timeout;
+                logger.LogWarning("AI allocation failed with {FailureKind}", MentorFitFailure.Timeout);
                 return Failure<MentorAllocationPreviewResponse>(ErrorCodes.MentorMatchingUnavailable,
                     "AI chưa hoàn tất phân bổ trong thời gian cho phép. Vui lòng thử lại với phạm vi lớp nhỏ hơn.");
             }
-            catch (Exception exception) when (exception is MentorEmbeddingUnavailableException or MentorFitRankerUnavailableException)
+            catch (MentorFitRankerUnavailableException error)
             {
+                LastRankingFailure = error.Failure;
+                logger.LogWarning("AI allocation failed with {FailureKind}", error.Failure);
                 return Failure<MentorAllocationPreviewResponse>(ErrorCodes.MentorMatchingUnavailable,
-                    "Dịch vụ AI phân bổ mentor tạm thời chưa sẵn sàng. Vui lòng thử lại.");
+                    error.UserMessage);
             }
         }
-        var outcome = MentorAllocationEngine.Allocate(teams, mentors, engineExisting, seed, strategy, rankings);
+        var outcome = MentorAllocationEngine.Allocate(teams, mentors, engineExisting, seed, strategy, rankings, cancellationToken, academicStrategy);
         var warnings = outcome.Warnings.ToList();
+        if (strategy == AllocationStrategy.Ai && academicStrategy != AllocationStrategy.Ai)
+            warnings.Add(academicStrategy == AllocationStrategy.Random
+                ? "AI chỉ chấm mentor Business; mentor IT được chia ngẫu nhiên theo cấu hình máy chủ."
+                : "AI chỉ chấm mentor Business; mentor IT được chia đều theo tải (ngẫu nhiên khi bằng nhau) theo cấu hình máy chủ.");
         if (strategy == AllocationStrategy.Ai && mentors.Any(mentor => mentor.IsTemporary))
             warnings.Add("AI chỉ đề xuất mentor có hồ sơ chuyên môn. Mentor chưa có tài khoản vẫn có thể được chọn thủ công.");
 
@@ -567,6 +598,8 @@ public sealed class MentorAdminHandler(
             MentorName = proposal.Mentor.Name, MentorEmail = proposal.Mentor.Email,
             ResultingSemesterLoad = proposal.ResultingLoad, Source = MentorAllocationSources.Allocated,
             FitScore = proposal.Ranking?.Score, Reasons = proposal.Ranking?.Reasons ?? [],
+            FitDetails = MentorAllocationExplanationBuilder.Details(proposal.Ranking),
+            Alternatives = MentorAllocationExplanationBuilder.Alternatives(proposal, mentors, rankings),
             History = proposal.Ranking?.History is { } history ? new MentorAllocationHistoryResponse
             {
                 BaseFitScore = history.BaseFitScore, CompletedSessionCount = history.CompletedSessionCount,
@@ -620,6 +653,11 @@ public sealed class MentorAdminHandler(
                 TotalBefore = item.TotalBefore, TotalAfter = item.TotalAfter
             }).ToList();
 
+        var balance = MentorBalanceSummaryBuilder.Build(semesterTeamCount, mentors, mentorLoads, strategy, academicStrategy);
+        if (strategy == AllocationStrategy.Ai)
+            foreach (var item in balance.Where(item => item.EligibleMentorCount > 0 && item.MaxLoadAfter - item.MinLoadAfter > 1))
+                warnings.Add($"Tải mentor {item.MentorType} trong học kỳ còn chênh lệch ({item.MinLoadAfter}–{item.MaxLoadAfter} nhóm). Phân công hiện có, kế thừa và chỉnh tay được giữ nguyên; admin có thể điều chỉnh trước khi chốt.");
+
         // A missing mentor type no longer blocks saving: what can be assigned is saved and the rest is reported as unfilled.
         var canCommit = result.Count > 0;
         var sessionId = Guid.Empty;
@@ -644,7 +682,7 @@ public sealed class MentorAdminHandler(
             UnfilledEnterpriseCount = unfilled.Count(item => item.MentorType == nameof(MentorType.Enterprise)),
             UnfilledAcademicCount = unfilled.Count(item => item.MentorType == nameof(MentorType.Academic)),
             CanCommit = canCommit, Warnings = warnings, Assignments = result, Skipped = skipped,
-            Unfilled = unfilled, MentorLoads = mentorLoads, Conflicts = conflicts, ExistingAssignments = existingAssignments
+            Unfilled = unfilled, MentorLoads = mentorLoads, Balance = balance, Conflicts = conflicts, ExistingAssignments = existingAssignments
         });
     }
 
@@ -689,15 +727,34 @@ public sealed class MentorAdminHandler(
 
         var profiles = await context.MentorProfiles.AsNoTracking().Include(profile => profile.User).Include(profile => profile.Experiences)
             .Where(profile => mentorIds.Contains(profile.Id)).ToListAsync(cancellationToken);
-        var cache = new Dictionary<string, IReadOnlyDictionary<Guid, MentorFitRanking>>(StringComparer.Ordinal);
-        foreach (var project in projects)
+        var rankingProjects = projects.Select(project => new MentorRankingProject(project.Id, project.Description + "\n" + project.Title)
+        {
+            RequiredMentorTypes = candidateTypes.Where(type => !occupied.Contains((project.Id, type))).ToArray()
+        }).ToArray();
+        (string Text, bool Enterprise, bool Academic) Key(MentorRankingProject project) =>
+            (project.Text, project.RequiredMentorTypes!.Contains(MentorType.Enterprise), project.RequiredMentorTypes!.Contains(MentorType.Academic));
+        if (recommendationRanker is IBatchMentorRecommendationRanker batchRanker)
+        {
+            // Identical text with different missing slots must not share the wrong role's ranking.
+            var groups = rankingProjects.GroupBy(Key).ToArray();
+            var scores = await batchRanker.RankForAllocationBatchAsync(groups.Select(group => group.First()).ToArray(), profiles, cancellationToken);
+            foreach (var group in groups)
+            {
+                if (!scores.TryGetValue(group.First().Id, out var projectScores)) throw new MentorFitRankerUnavailableException();
+                foreach (var project in group) rankings[project.Id] = projectScores;
+            }
+            return rankings;
+        }
+        var cache = new Dictionary<(string Text, bool Enterprise, bool Academic), IReadOnlyDictionary<Guid, MentorFitRanking>>();
+        foreach (var project in rankingProjects)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var projectText = project.Description + "\n" + project.Title;
-            if (!cache.TryGetValue(projectText, out var scores))
+            var key = Key(project);
+            if (!cache.TryGetValue(key, out var scores))
             {
-                scores = await recommendationRanker.RankForAllocationAsync(projectText, profiles, cancellationToken);
-                cache[projectText] = scores;
+                var candidates = profiles.Where(profile => project.RequiredMentorTypes!.Contains(profile.Type)).ToArray();
+                scores = await recommendationRanker.RankForAllocationAsync(project.Text, candidates, cancellationToken);
+                cache[key] = scores;
             }
             rankings[project.Id] = scores;
         }

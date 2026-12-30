@@ -165,6 +165,10 @@ namespace EHub.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("is_read_only");
 
+                    b.Property<DateTime?>("LastMessageAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_message_at");
+
                     b.Property<Guid?>("TeamId")
                         .HasColumnType("uuid")
                         .HasColumnName("team_id");
@@ -240,6 +244,10 @@ namespace EHub.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("JoinedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("joined_at");
+
+                    b.Property<DateTime?>("LastReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_read_at");
 
                     b.Property<DateTime?>("LeftAt")
                         .HasColumnType("timestamp with time zone")
@@ -399,6 +407,12 @@ namespace EHub.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("updated_by");
 
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ChatGroupId");
@@ -522,6 +536,157 @@ namespace EHub.Infrastructure.Persistence.Migrations
                         .HasFilter("course_id IS NOT NULL AND class_id IS NULL");
 
                     b.ToTable("checkpoints", (string)null);
+                });
+
+            modelBuilder.Entity("EHub.Domain.Entities.CheckpointReviewMarker", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CheckpointId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("checkpoint_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTime>("SeenAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("seen_at_utc");
+
+                    b.Property<int>("SeenVersionNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("seen_version_number");
+
+                    b.Property<Guid>("TeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("team_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CheckpointId");
+
+                    b.HasIndex("TeamId");
+
+                    b.HasIndex("UserId", "TeamId", "CheckpointId")
+                        .IsUnique();
+
+                    b.ToTable("checkpoint_review_markers", (string)null);
+                });
+
+            modelBuilder.Entity("EHub.Domain.Entities.CheckpointSummaryFeedback", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("model");
+
+                    b.Property<string>("PromptVersion")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("prompt_version");
+
+                    b.Property<string>("Rating")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("rating");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("SubmissionFileSummaryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submission_file_summary_id");
+
+                    b.Property<Guid?>("SummaryGenerationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("summary_generation_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("PromptVersion", "Rating");
+
+                    b.HasIndex("SubmissionFileSummaryId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("checkpoint_summary_feedback", (string)null);
                 });
 
             modelBuilder.Entity("EHub.Domain.Entities.Class", b =>
@@ -1917,6 +2082,96 @@ namespace EHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("AdminUserId", "Status");
 
                     b.ToTable("lecturer_import_sessions", (string)null);
+                });
+
+            modelBuilder.Entity("EHub.Domain.Entities.MentorAllocationJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AdminUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("admin_user_id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<int>("CompletedBatches")
+                        .HasColumnType("integer")
+                        .HasColumnName("completed_batches");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("error_message");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<DateTime?>("LeaseExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_expires_at_utc");
+
+                    b.Property<Guid?>("LeaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lease_id");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("request_hash");
+
+                    b.Property<string>("RequestJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("request_json");
+
+                    b.Property<string>("ResultJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("result_json");
+
+                    b.Property<Guid>("SemesterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("semester_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("TotalBatches")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_batches");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.HasIndex("SemesterId");
+
+                    b.HasIndex("AdminUserId", "RequestHash")
+                        .IsUnique()
+                        .HasFilter("status IN ('Queued', 'Processing')");
+
+                    b.HasIndex("Status", "CreatedAtUtc");
+
+                    b.ToTable("mentor_allocation_jobs", (string)null);
                 });
 
             modelBuilder.Entity("EHub.Domain.Entities.MentorAllocationSession", b =>
@@ -5235,6 +5490,114 @@ namespace EHub.Infrastructure.Persistence.Migrations
                     b.ToTable("semester_temporary_mentors", (string)null);
                 });
 
+            modelBuilder.Entity("EHub.Domain.Entities.ShowcaseAssistantUserKey", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<byte[]>("Ciphertext")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("ciphertext");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("Last4")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)")
+                        .HasColumnName("last4");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("showcase_assistant_user_keys", (string)null);
+                });
+
+            modelBuilder.Entity("EHub.Domain.Entities.ShowcaseComment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_user_id");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("content");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<bool>("IsTeamReply")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_team_reply");
+
+                    b.Property<Guid?>("ParentCommentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_comment_id");
+
+                    b.Property<Guid>("ShowcaseProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("showcase_project_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorUserId");
+
+                    b.HasIndex("ParentCommentId");
+
+                    b.HasIndex("ShowcaseProjectId", "CreatedAt");
+
+                    b.ToTable("showcase_comments", (string)null);
+                });
+
             modelBuilder.Entity("EHub.Domain.Entities.ShowcaseLink", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5318,6 +5681,762 @@ namespace EHub.Infrastructure.Persistence.Migrations
                     b.ToTable("showcase_media", (string)null);
                 });
 
+            modelBuilder.Entity("EHub.Domain.Entities.ShowcaseModerationRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("category");
+
+                    b.Property<DateTime?>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Phrase")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("phrase");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_user_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Category");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("UpdatedByUserId");
+
+                    b.ToTable("showcase_moderation_rules", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_showcase_moderation_rules_category", "category IN ('Profanity', 'Insult', 'Threat', 'Defamation', 'Racism', 'AdultContent', 'Spam')");
+
+                            t.HasCheckConstraint("ck_showcase_moderation_rules_status", "status IN ('Active', 'Inactive')");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000001"),
+                            Category = "Insult",
+                            Description = "Possible personal insult / Có dấu hiệu công kích cá nhân",
+                            Phrase = "đồ ngu",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000002"),
+                            Category = "Insult",
+                            Description = "Possible personal insult / Có dấu hiệu công kích cá nhân",
+                            Phrase = "óc chó",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000003"),
+                            Category = "Profanity",
+                            Description = "Possible personal insult / Có dấu hiệu công kích cá nhân",
+                            Phrase = "fuck you",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000004"),
+                            Category = "Threat",
+                            Description = "Possible threatening content / Có dấu hiệu đe dọa",
+                            Phrase = "kill yourself",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000005"),
+                            Category = "Profanity",
+                            Description = "Possible personal insult / Có dấu hiệu công kích cá nhân",
+                            Phrase = "cdmm",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000006"),
+                            Category = "Profanity",
+                            Description = "Possible personal insult / Có dấu hiệu công kích cá nhân",
+                            Phrase = "clm",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000007"),
+                            Category = "Profanity",
+                            Description = "Possible personal insult / Có dấu hiệu công kích cá nhân",
+                            Phrase = "clgt",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000008"),
+                            Category = "Profanity",
+                            Description = "Possible personal insult / Có dấu hiệu công kích cá nhân",
+                            Phrase = "óc cặc",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000009"),
+                            Category = "Profanity",
+                            Description = "Possible personal insult / Có dấu hiệu công kích cá nhân",
+                            Phrase = "óc loz",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000010"),
+                            Category = "Profanity",
+                            Description = "Possible personal insult / Có dấu hiệu công kích cá nhân",
+                            Phrase = "oc lon",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000011"),
+                            Category = "Profanity",
+                            Description = "Possible personal insult / Có dấu hiệu công kích cá nhân",
+                            Phrase = "fuck",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000012"),
+                            Category = "Profanity",
+                            Description = "Possible personal insult / Có dấu hiệu công kích cá nhân",
+                            Phrase = "chó đẻ",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000013"),
+                            Category = "Profanity",
+                            Description = "Possible personal insult / Có dấu hiệu công kích cá nhân",
+                            Phrase = "dume",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000014"),
+                            Category = "Profanity",
+                            Description = "Possible personal insult / Có dấu hiệu công kích cá nhân",
+                            Phrase = "duma",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000015"),
+                            Category = "Profanity",
+                            Description = "Possible personal insult / Có dấu hiệu công kích cá nhân",
+                            Phrase = "đỉ mẹ",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000016"),
+                            Category = "Profanity",
+                            Description = "Possible personal insult / Có dấu hiệu công kích cá nhân",
+                            Phrase = "địt mẹ",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000017"),
+                            Category = "Threat",
+                            Description = "Threat / Đe dọa trực tiếp",
+                            Phrase = "tao sẽ giết mày",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000018"),
+                            Category = "Threat",
+                            Description = "Threat / Đe dọa trực tiếp",
+                            Phrase = "tao giết mày",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000019"),
+                            Category = "Threat",
+                            Description = "Threat / Đe dọa trực tiếp",
+                            Phrase = "giết cả nhà mày",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000020"),
+                            Category = "Threat",
+                            Description = "Threat / Đe dọa trực tiếp",
+                            Phrase = "tao sẽ đánh mày",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000021"),
+                            Category = "Threat",
+                            Description = "Threat / Đe dọa trực tiếp",
+                            Phrase = "đập chết mày",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000022"),
+                            Category = "Threat",
+                            Description = "Threat / Đe dọa trực tiếp",
+                            Phrase = "tao sẽ đốt nhà mày",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000023"),
+                            Category = "Threat",
+                            Description = "Threat / Đe dọa trực tiếp",
+                            Phrase = "i will kill you",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000024"),
+                            Category = "Threat",
+                            Description = "Threat / Đe dọa trực tiếp",
+                            Phrase = "i will hurt you",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000025"),
+                            Category = "Insult",
+                            Description = "Personal abuse / Công kích cá nhân",
+                            Phrase = "đồ súc sinh",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000026"),
+                            Category = "Insult",
+                            Description = "Personal abuse / Công kích cá nhân",
+                            Phrase = "đồ khốn nạn",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000027"),
+                            Category = "Insult",
+                            Description = "Personal abuse / Công kích cá nhân",
+                            Phrase = "đồ rác rưởi",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000028"),
+                            Category = "Insult",
+                            Description = "Personal abuse / Công kích cá nhân",
+                            Phrase = "đồ vô học",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000029"),
+                            Category = "Insult",
+                            Description = "Personal abuse / Công kích cá nhân",
+                            Phrase = "đồ mất dạy",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000030"),
+                            Category = "Insult",
+                            Description = "Personal abuse / Công kích cá nhân",
+                            Phrase = "mày là rác rưởi",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000031"),
+                            Category = "Defamation",
+                            Description = "Abusive accusation / Cáo buộc mang tính công kích",
+                            Phrase = "đồ lừa đảo",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000032"),
+                            Category = "Defamation",
+                            Description = "Abusive accusation / Cáo buộc mang tính công kích",
+                            Phrase = "lũ lừa đảo",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000033"),
+                            Category = "Defamation",
+                            Description = "Abusive accusation / Cáo buộc mang tính công kích",
+                            Phrase = "mày là đồ ăn cắp",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000034"),
+                            Category = "Defamation",
+                            Description = "Abusive accusation / Cáo buộc mang tính công kích",
+                            Phrase = "lũ ăn cắp",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000035"),
+                            Category = "Racism",
+                            Description = "Racial abuse / Miệt thị chủng tộc",
+                            Phrase = "lũ da đen",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000036"),
+                            Category = "Racism",
+                            Description = "Racial abuse / Miệt thị chủng tộc",
+                            Phrase = "lũ da trắng",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000037"),
+                            Category = "Racism",
+                            Description = "Racial abuse / Miệt thị chủng tộc",
+                            Phrase = "đồ mọi rợ",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000038"),
+                            Category = "Racism",
+                            Description = "Racial abuse / Miệt thị chủng tộc",
+                            Phrase = "lũ mọi",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000039"),
+                            Category = "Racism",
+                            Description = "Racial abuse / Miệt thị chủng tộc",
+                            Phrase = "chủng tộc hạ đẳng",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000040"),
+                            Category = "Racism",
+                            Description = "Racial abuse / Miệt thị chủng tộc",
+                            Phrase = "racially inferior",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000041"),
+                            Category = "AdultContent",
+                            Description = "Explicit adult content / Nội dung người lớn không phù hợp",
+                            Phrase = "phim sex",
+                            Reason = "InappropriateContent",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000042"),
+                            Category = "AdultContent",
+                            Description = "Explicit adult content / Nội dung người lớn không phù hợp",
+                            Phrase = "video sex",
+                            Reason = "InappropriateContent",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000043"),
+                            Category = "AdultContent",
+                            Description = "Explicit adult content / Nội dung người lớn không phù hợp",
+                            Phrase = "ảnh khiêu dâm",
+                            Reason = "InappropriateContent",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000044"),
+                            Category = "AdultContent",
+                            Description = "Explicit adult content / Nội dung người lớn không phù hợp",
+                            Phrase = "ảnh khỏa thân",
+                            Reason = "InappropriateContent",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000045"),
+                            Category = "AdultContent",
+                            Description = "Explicit adult content / Nội dung người lớn không phù hợp",
+                            Phrase = "mua dâm",
+                            Reason = "InappropriateContent",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000046"),
+                            Category = "AdultContent",
+                            Description = "Explicit adult content / Nội dung người lớn không phù hợp",
+                            Phrase = "bán dâm",
+                            Reason = "InappropriateContent",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000047"),
+                            Category = "AdultContent",
+                            Description = "Explicit adult content / Nội dung người lớn không phù hợp",
+                            Phrase = "dịch vụ mại dâm",
+                            Reason = "InappropriateContent",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000048"),
+                            Category = "AdultContent",
+                            Description = "Explicit adult content / Nội dung người lớn không phù hợp",
+                            Phrase = "gái gọi",
+                            Reason = "InappropriateContent",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000049"),
+                            Category = "Insult",
+                            Description = "Standalone insult / Từ công kích đứng độc lập trong câu",
+                            Phrase = "ngu",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000050"),
+                            Category = "Insult",
+                            Description = "Personal abuse / Công kích cá nhân",
+                            Phrase = "óc bò",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000051"),
+                            Category = "Insult",
+                            Description = "Personal abuse / Công kích cá nhân",
+                            Phrase = "súc sinh",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000052"),
+                            Category = "Insult",
+                            Description = "Personal abuse / Công kích cá nhân",
+                            Phrase = "khốn nạn",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000053"),
+                            Category = "Insult",
+                            Description = "Personal abuse / Công kích cá nhân",
+                            Phrase = "mất dạy",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000054"),
+                            Category = "Insult",
+                            Description = "Personal abuse / Công kích cá nhân",
+                            Phrase = "vô học",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000055"),
+                            Category = "Profanity",
+                            Description = "Standalone profanity / Từ tục tĩu đứng độc lập trong câu",
+                            Phrase = "cặc",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000056"),
+                            Category = "Profanity",
+                            Description = "Standalone profanity / Từ tục tĩu đứng độc lập trong câu",
+                            Phrase = "loz",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000057"),
+                            Category = "Profanity",
+                            Description = "Standalone profanity / Từ tục tĩu đứng độc lập trong câu",
+                            Phrase = "lồn",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000058"),
+                            Category = "Insult",
+                            Description = "Standalone insult / Từ bị chặn theo quy tắc cộng đồng",
+                            Phrase = "lợn",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        },
+                        new
+                        {
+                            Id = new Guid("946a4c91-263f-4cea-a3aa-000000000059"),
+                            Category = "Insult",
+                            Description = "Standalone insult / Từ bị chặn theo quy tắc cộng đồng",
+                            Phrase = "heo",
+                            Reason = "Harassment",
+                            Status = "Active"
+                        });
+                });
+
+            modelBuilder.Entity("EHub.Domain.Entities.ShowcaseModerationRuleProposal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("category");
+
+                    b.Property<Guid?>("CommentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("comment_id");
+
+                    b.Property<Guid?>("CreatedRuleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_rule_id");
+
+                    b.Property<string>("Phrase")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("phrase");
+
+                    b.Property<string>("PhraseKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("phrase_key");
+
+                    b.Property<DateTime>("ProposedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("proposed_at_utc");
+
+                    b.Property<Guid?>("ProposedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proposed_by_user_id");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("review_note");
+
+                    b.Property<DateTime?>("ReviewedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at_utc");
+
+                    b.Property<Guid?>("ReviewedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by_user_id");
+
+                    b.Property<Guid>("ShowcaseProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("showcase_project_id");
+
+                    b.Property<Guid?>("SourceReportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_report_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Category");
+
+                    b.HasIndex("CommentId");
+
+                    b.HasIndex("CreatedRuleId");
+
+                    b.HasIndex("PhraseKey")
+                        .IsUnique()
+                        .HasFilter("status = 'Pending'");
+
+                    b.HasIndex("ProposedByUserId");
+
+                    b.HasIndex("ReviewedByUserId");
+
+                    b.HasIndex("ShowcaseProjectId");
+
+                    b.HasIndex("SourceReportId");
+
+                    b.HasIndex("Status", "ProposedAtUtc");
+
+                    b.ToTable("showcase_moderation_rule_proposals", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_showcase_rule_proposals_category", "category IN ('Profanity', 'Insult', 'Threat', 'Defamation', 'Racism', 'AdultContent', 'Spam')");
+
+                            t.HasCheckConstraint("ck_showcase_rule_proposals_status", "status IN ('Pending', 'Approved', 'Rejected')");
+                        });
+                });
+
+            modelBuilder.Entity("EHub.Domain.Entities.ShowcaseModerationScan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("CommentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("comment_id");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("fingerprint");
+
+                    b.Property<DateTime>("ScannedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("scanned_at");
+
+                    b.Property<Guid>("ShowcaseProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("showcase_project_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CommentId")
+                        .IsUnique()
+                        .HasFilter("comment_id IS NOT NULL");
+
+                    b.HasIndex("ShowcaseProjectId")
+                        .IsUnique()
+                        .HasFilter("comment_id IS NULL");
+
+                    b.ToTable("showcase_moderation_scans", (string)null);
+                });
+
             modelBuilder.Entity("EHub.Domain.Entities.ShowcaseProject", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5353,6 +6472,10 @@ namespace EHub.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("development_stage");
 
+                    b.Property<DateTime?>("FeaturedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("featured_at");
+
                     b.Property<string>("Highlights")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
@@ -5363,6 +6486,12 @@ namespace EHub.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false)
                         .HasColumnName("is_deleted");
+
+                    b.Property<bool>("IsFeatured")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_featured");
 
                     b.Property<int>("LikeCount")
                         .ValueGeneratedOnAdd()
@@ -5433,6 +6562,126 @@ namespace EHub.Infrastructure.Persistence.Migrations
                     b.ToTable("showcase_projects", (string)null);
                 });
 
+            modelBuilder.Entity("EHub.Domain.Entities.ShowcaseReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("category");
+
+                    b.Property<Guid?>("CommentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("comment_id");
+
+                    b.Property<string>("ContentFingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("content_fingerprint");
+
+                    b.Property<string>("ContentSnapshot")
+                        .HasColumnType("text")
+                        .HasColumnName("content_snapshot");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DetectionKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("detection_key");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid?>("ReporterUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reporter_user_id");
+
+                    b.Property<string>("ResolutionNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("resolution_note");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<Guid?>("ResolvedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resolved_by_user_id");
+
+                    b.Property<Guid>("ShowcaseProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("showcase_project_id");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("User")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Category");
+
+                    b.HasIndex("CommentId");
+
+                    b.HasIndex("ResolvedByUserId");
+
+                    b.HasIndex("ShowcaseProjectId");
+
+                    b.HasIndex("CommentId", "DetectionKey")
+                        .IsUnique()
+                        .HasFilter("source = 'System' AND comment_id IS NOT NULL");
+
+                    b.HasIndex("ReporterUserId", "CommentId")
+                        .IsUnique()
+                        .HasFilter("comment_id IS NOT NULL");
+
+                    b.HasIndex("ReporterUserId", "ShowcaseProjectId")
+                        .IsUnique()
+                        .HasFilter("comment_id IS NULL");
+
+                    b.HasIndex("ShowcaseProjectId", "DetectionKey")
+                        .IsUnique()
+                        .HasFilter("source = 'System' AND comment_id IS NULL");
+
+                    b.HasIndex("Status", "CreatedAt");
+
+                    b.ToTable("showcase_reports", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_showcase_reports_source", "(source = 'User' AND reporter_user_id IS NOT NULL AND detection_key IS NULL AND content_fingerprint IS NULL) OR (source = 'System' AND reporter_user_id IS NULL AND detection_key IS NOT NULL AND content_fingerprint IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("EHub.Domain.Entities.ShowcaseReviewHistory", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5476,6 +6725,194 @@ namespace EHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("ShowcaseProjectId", "CreatedAt");
 
                     b.ToTable("showcase_review_histories", (string)null);
+                });
+
+            modelBuilder.Entity("EHub.Domain.Entities.ShowcaseUpvote", b =>
+                {
+                    b.Property<Guid>("ShowcaseProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("showcase_project_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.HasKey("ShowcaseProjectId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("showcase_upvotes", (string)null);
+                });
+
+            modelBuilder.Entity("EHub.Domain.Entities.ShowcaseViewDaily", b =>
+                {
+                    b.Property<Guid>("ShowcaseProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("showcase_project_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateOnly>("ViewDateUtc")
+                        .HasColumnType("date")
+                        .HasColumnName("view_date_utc");
+
+                    b.HasKey("ShowcaseProjectId", "UserId", "ViewDateUtc");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("showcase_view_daily", (string)null);
+                });
+
+            modelBuilder.Entity("EHub.Domain.Entities.ShowcaseViolationCategoryDefinition", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("DescriptionEn")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)")
+                        .HasColumnName("description_en");
+
+                    b.Property<string>("DescriptionVi")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)")
+                        .HasColumnName("description_vi");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name_en");
+
+                    b.Property<string>("NameVi")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name_vi");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<bool>("SupportsPhraseBlocking")
+                        .HasColumnType("boolean")
+                        .HasColumnName("supports_phrase_blocking");
+
+                    b.HasKey("Code");
+
+                    b.ToTable("showcase_violation_categories", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "Profanity",
+                            DescriptionEn = "Administrator-approved profane words or phrases. Matching respects word boundaries and explicit Vietnamese accents.",
+                            DescriptionVi = "Từ hoặc cụm từ tục tĩu được Admin phê duyệt. Quy tắc đối chiếu theo ranh giới từ và giữ phân biệt dấu tiếng Việt.",
+                            NameEn = "Profanity",
+                            NameVi = "Tục tĩu",
+                            SortOrder = 1,
+                            SupportsPhraseBlocking = true
+                        },
+                        new
+                        {
+                            Code = "Insult",
+                            DescriptionEn = "Insults, harassment or personal attacks. Constructive criticism and ordinary disagreement remain allowed.",
+                            DescriptionVi = "Lăng mạ hoặc quấy rối cá nhân. Góp ý xây dựng và ý kiến phản biện bình thường vẫn được phép.",
+                            NameEn = "Insults and personal attacks",
+                            NameVi = "Xúc phạm, công kích cá nhân",
+                            SortOrder = 2,
+                            SupportsPhraseBlocking = true
+                        },
+                        new
+                        {
+                            Code = "Threat",
+                            DescriptionEn = "Direct threats or calls for violence. Review the context before adding a phrase to the shared blocklist.",
+                            DescriptionVi = "Cụm từ đe dọa trực tiếp hoặc cổ súy hành vi bạo lực. Người duyệt cần xem ngữ cảnh trước khi bổ sung quy tắc.",
+                            NameEn = "Threats and incitement to violence",
+                            NameVi = "Đe dọa, kích động bạo lực",
+                            SortOrder = 3,
+                            SupportsPhraseBlocking = true
+                        },
+                        new
+                        {
+                            Code = "Defamation",
+                            DescriptionEn = "Abusive accusations or defamatory language. Keyword matching does not verify facts or determine legal violations.",
+                            DescriptionVi = "Cáo buộc hoặc ngôn từ bôi nhọ mang tính công kích. Bộ lọc không tự xác minh sự thật hay kết luận vi phạm pháp luật.",
+                            NameEn = "Abusive accusations and defamation",
+                            NameVi = "Cáo buộc công kích, bôi nhọ",
+                            SortOrder = 4,
+                            SupportsPhraseBlocking = true
+                        },
+                        new
+                        {
+                            Code = "Racism",
+                            DescriptionEn = "Racial or ethnic abuse. Neutral academic discussion must not be blocked simply for mentioning a group.",
+                            DescriptionVi = "Miệt thị hoặc công kích về chủng tộc, dân tộc. Không chặn các thảo luận học thuật trung lập chỉ vì nhắc đến một nhóm người.",
+                            NameEn = "Racism and racial abuse",
+                            NameVi = "Miệt thị chủng tộc",
+                            SortOrder = 5,
+                            SupportsPhraseBlocking = true
+                        },
+                        new
+                        {
+                            Code = "AdultContent",
+                            DescriptionEn = "Explicit sexual or pornographic content. Educational and health discussions require contextual judgment.",
+                            DescriptionVi = "Nội dung tình dục hoặc khiêu dâm rõ ràng. Các thảo luận giáo dục, y tế cần được đánh giá đúng ngữ cảnh.",
+                            NameEn = "Explicit adult content",
+                            NameVi = "Nội dung người lớn",
+                            SortOrder = 6,
+                            SupportsPhraseBlocking = true
+                        },
+                        new
+                        {
+                            Code = "Spam",
+                            DescriptionEn = "Repeated comments or unwanted promotions. Legitimate demo links, documentation and feedback are not automatically prohibited.",
+                            DescriptionVi = "Bình luận lặp lại hoặc quảng cáo không phù hợp. Liên kết demo, tài liệu và góp ý hợp lệ không tự động bị cấm.",
+                            NameEn = "Spam and prohibited promotions",
+                            NameVi = "Spam, quảng cáo bị cấm",
+                            SortOrder = 7,
+                            SupportsPhraseBlocking = true
+                        },
+                        new
+                        {
+                            Code = "ProhibitedContent",
+                            DescriptionEn = "Report suspected prohibited goods, drugs, gambling or scams. Staff assess context; this category does not create keyword-blocking rules.",
+                            DescriptionVi = "Báo cáo nội dung nghi quảng bá hàng cấm, chất cấm, cá cược hoặc lừa đảo. Staff đánh giá bằng ngữ cảnh; không chặn bằng từ khóa của nhóm này.",
+                            NameEn = "Prohibited content",
+                            NameVi = "Nội dung cấm",
+                            SortOrder = 8,
+                            SupportsPhraseBlocking = false
+                        },
+                        new
+                        {
+                            Code = "Misinformation",
+                            DescriptionEn = "Report suspected false or misleading claims. Reviewers check the evidence; the system does not automatically fact-check content.",
+                            DescriptionVi = "Báo cáo thông tin nghi sai lệch hoặc khẳng định gây hiểu nhầm. Người duyệt kiểm tra căn cứ; hệ thống không tự xác minh đúng sai.",
+                            NameEn = "Misinformation",
+                            NameVi = "Thông tin sai lệch",
+                            SortOrder = 9,
+                            SupportsPhraseBlocking = false
+                        },
+                        new
+                        {
+                            Code = "OffTopic",
+                            DescriptionEn = "Report comments unrelated to the project or disruptive to discussion. Staff review the conversation before deciding.",
+                            DescriptionVi = "Báo cáo bình luận không liên quan đến dự án hoặc gây gián đoạn trao đổi. Staff xem nội dung cuộc thảo luận trước khi quyết định.",
+                            NameEn = "Off-topic",
+                            NameVi = "Lạc chủ đề",
+                            SortOrder = 10,
+                            SupportsPhraseBlocking = false
+                        });
                 });
 
             modelBuilder.Entity("EHub.Domain.Entities.SprintTask", b =>
@@ -7164,6 +8601,31 @@ namespace EHub.Infrastructure.Persistence.Migrations
                     b.ToTable("team_proposal_members", (string)null);
                 });
 
+            modelBuilder.Entity("EHub.Domain.Entities.TechnicalReviewTemplate", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CriteriaJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("criteria_json");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("technical_review_templates", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_technical_review_template_singleton", "id = 1");
+                        });
+                });
+
             modelBuilder.Entity("EHub.Domain.Entities.TemporaryMentorAssignment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -8033,6 +9495,48 @@ namespace EHub.Infrastructure.Persistence.Migrations
                     b.Navigation("Creator");
                 });
 
+            modelBuilder.Entity("EHub.Domain.Entities.CheckpointReviewMarker", b =>
+                {
+                    b.HasOne("EHub.Domain.Entities.Checkpoint", "Checkpoint")
+                        .WithMany()
+                        .HasForeignKey("CheckpointId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("EHub.Domain.Entities.Team", "Team")
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("EHub.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Checkpoint");
+
+                    b.Navigation("Team");
+                });
+
+            modelBuilder.Entity("EHub.Domain.Entities.CheckpointSummaryFeedback", b =>
+                {
+                    b.HasOne("EHub.Domain.Entities.SubmissionFileSummary", "SubmissionFileSummary")
+                        .WithMany()
+                        .HasForeignKey("SubmissionFileSummaryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("EHub.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SubmissionFileSummary");
+                });
+
             modelBuilder.Entity("EHub.Domain.Entities.Class", b =>
                 {
                     b.HasOne("EHub.Domain.Entities.User", "ArchivedByUser")
@@ -8383,6 +9887,25 @@ namespace EHub.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("AdminUser");
+                });
+
+            modelBuilder.Entity("EHub.Domain.Entities.MentorAllocationJob", b =>
+                {
+                    b.HasOne("EHub.Domain.Entities.User", "AdminUser")
+                        .WithMany()
+                        .HasForeignKey("AdminUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("EHub.Domain.Entities.Semester", "Semester")
+                        .WithMany()
+                        .HasForeignKey("SemesterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AdminUser");
+
+                    b.Navigation("Semester");
                 });
 
             modelBuilder.Entity("EHub.Domain.Entities.MentorAllocationSession", b =>
@@ -9070,6 +10593,41 @@ namespace EHub.Infrastructure.Persistence.Migrations
                     b.Navigation("Semester");
                 });
 
+            modelBuilder.Entity("EHub.Domain.Entities.ShowcaseAssistantUserKey", b =>
+                {
+                    b.HasOne("EHub.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EHub.Domain.Entities.ShowcaseComment", b =>
+                {
+                    b.HasOne("EHub.Domain.Entities.User", "AuthorUser")
+                        .WithMany()
+                        .HasForeignKey("AuthorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EHub.Domain.Entities.ShowcaseComment", "ParentComment")
+                        .WithMany("Replies")
+                        .HasForeignKey("ParentCommentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EHub.Domain.Entities.ShowcaseProject", "ShowcaseProject")
+                        .WithMany()
+                        .HasForeignKey("ShowcaseProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AuthorUser");
+
+                    b.Navigation("ParentComment");
+
+                    b.Navigation("ShowcaseProject");
+                });
+
             modelBuilder.Entity("EHub.Domain.Entities.ShowcaseLink", b =>
                 {
                     b.HasOne("EHub.Domain.Entities.ShowcaseProject", "ShowcaseProject")
@@ -9092,6 +10650,108 @@ namespace EHub.Infrastructure.Persistence.Migrations
                     b.Navigation("ShowcaseProject");
                 });
 
+            modelBuilder.Entity("EHub.Domain.Entities.ShowcaseModerationRule", b =>
+                {
+                    b.HasOne("EHub.Domain.Entities.ShowcaseViolationCategoryDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("Category")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EHub.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("EHub.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("EHub.Domain.Entities.ShowcaseModerationRuleProposal", b =>
+                {
+                    b.HasOne("EHub.Domain.Entities.ShowcaseViolationCategoryDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("Category")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EHub.Domain.Entities.ShowcaseComment", null)
+                        .WithMany()
+                        .HasForeignKey("CommentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("EHub.Domain.Entities.ShowcaseModerationRule", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedRuleId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("EHub.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ProposedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("EHub.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("EHub.Domain.Entities.ShowcaseProject", null)
+                        .WithMany()
+                        .HasForeignKey("ShowcaseProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("EHub.Domain.Entities.ShowcaseReport", null)
+                        .WithMany()
+                        .HasForeignKey("SourceReportId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("EHub.Domain.Entities.ShowcaseModerationScan", b =>
+                {
+                    b.HasOne("EHub.Domain.Entities.ShowcaseComment", null)
+                        .WithMany()
+                        .HasForeignKey("CommentId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("EHub.Domain.Entities.ShowcaseProject", null)
+                        .WithMany()
+                        .HasForeignKey("ShowcaseProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EHub.Domain.Entities.ShowcaseReport", b =>
+                {
+                    b.HasOne("EHub.Domain.Entities.ShowcaseViolationCategoryDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("Category")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EHub.Domain.Entities.ShowcaseComment", null)
+                        .WithMany()
+                        .HasForeignKey("CommentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EHub.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReporterUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EHub.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ResolvedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EHub.Domain.Entities.ShowcaseProject", null)
+                        .WithMany()
+                        .HasForeignKey("ShowcaseProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("EHub.Domain.Entities.ShowcaseReviewHistory", b =>
                 {
                     b.HasOne("EHub.Domain.Entities.User", "Actor")
@@ -9109,6 +10769,36 @@ namespace EHub.Infrastructure.Persistence.Migrations
                     b.Navigation("Actor");
 
                     b.Navigation("ShowcaseProject");
+                });
+
+            modelBuilder.Entity("EHub.Domain.Entities.ShowcaseUpvote", b =>
+                {
+                    b.HasOne("EHub.Domain.Entities.ShowcaseProject", null)
+                        .WithMany()
+                        .HasForeignKey("ShowcaseProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("EHub.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EHub.Domain.Entities.ShowcaseViewDaily", b =>
+                {
+                    b.HasOne("EHub.Domain.Entities.ShowcaseProject", null)
+                        .WithMany()
+                        .HasForeignKey("ShowcaseProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("EHub.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("EHub.Domain.Entities.SprintTask", b =>
@@ -9911,6 +11601,11 @@ namespace EHub.Infrastructure.Persistence.Migrations
                     b.Navigation("Classes");
 
                     b.Navigation("StaffAssignments");
+                });
+
+            modelBuilder.Entity("EHub.Domain.Entities.ShowcaseComment", b =>
+                {
+                    b.Navigation("Replies");
                 });
 
             modelBuilder.Entity("EHub.Domain.Entities.ShowcaseProject", b =>

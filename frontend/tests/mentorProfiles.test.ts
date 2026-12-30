@@ -3,6 +3,7 @@ import test from 'node:test';
 import { mentorSearchText, needsMentorProfileSetup, parseMentorTags, validateMentorMetadata } from '../src/utils/mentorProfiles.ts';
 import type { MentorProfile, MentorProfileDraft } from '../src/types/mentoring.ts';
 import { resolveProfileTab } from '../src/utils/profileNavigation.ts';
+import { hasLanguageLevels, parseMentorExperienceTable, splitCvTableRow } from '../src/utils/mentorCvTables.ts';
 import { formatMentorDirectoryBio, isMentorCvFormLabel, parseMentorCvFormBio, parseMentorProfessionalExperience } from '../src/utils/mentorDirectoryBio.ts';
 
 const profile: MentorProfileDraft = { mentorType: 'Business', expertise: ['Product'], startupDomains: ['Education'],
@@ -65,6 +66,128 @@ test('work experience hides blank date prompts while preserving entered details'
   assert.deepEqual(parseMentorProfessionalExperience('Thời gian\n(Từ tháng/năm\nđến tháng/năm)\n2019-2023\nProduct Manager\nCông ty Demo'),
     ['2019-2023', 'Product Manager', 'Công ty Demo']);
   assert.deepEqual(parseMentorProfessionalExperience('Thời gian (Từ tháng/năm đến tháng/năm)'), []);
+});
+
+test('work experience rows keep every cell in its column and drop the header row', () => {
+  const table = parseMentorExperienceTable([
+    'Thời gian (Từ tháng/năm đến tháng/năm) | Tên công ty/đơn vị, lĩnh vực hoạt động | Chức danh công việc | Mô tả công việc',
+    '12/2023-nay | DX Tech | Giám Đốc Marketing | Phụ trách hoạt động kinh doanh & marketing',
+    '09/2022-10/2023 | Smartscore Vietnam | Giám đốc Marketing',
+    '| GMAT | 680',
+    'Ghi chú ngoài bảng',
+  ].join('\n'));
+  assert.deepEqual(table.rows, [
+    { period: '12/2023 – nay', organization: 'DX Tech', position: 'Giám Đốc Marketing', description: 'Phụ trách hoạt động kinh doanh & marketing' },
+    { period: '09/2022 – 10/2023', organization: 'Smartscore Vietnam', position: 'Giám đốc Marketing', description: '' },
+    { period: '', organization: 'GMAT', position: '680', description: '' },
+  ]);
+  assert.deepEqual(table.notes, ['Ghi chú ngoài bảng']);
+});
+
+test('experience saved one cell per line has no rows, so the plain list is still used', () => {
+  const legacy = 'Thời gian\n(Từ tháng/năm\nđến tháng/năm)\n2019-2023\nProduct Manager\nCông ty Demo';
+  assert.deepEqual(parseMentorExperienceTable(legacy).rows, []);
+  assert.deepEqual(parseMentorExperienceTable(null), { rows: [], notes: [] });
+  assert.deepEqual(parseMentorProfessionalExperience(parseMentorExperienceTable(legacy).notes.join('\n')),
+    ['2019-2023', 'Product Manager', 'Công ty Demo']);
+});
+
+test('table row splitting keeps empty middle cells and ignores a lone separator', () => {
+  assert.deepEqual(splitCvTableRow('A |  | C'), ['A', '', 'C']);
+  assert.deepEqual(splitCvTableRow(' | GMAT | 680'), ['', 'GMAT', '680']);
+  assert.deepEqual(splitCvTableRow('A | B |  | '), ['A', 'B']);
+  assert.equal(splitCvTableRow('A |'), null);
+  assert.equal(splitCvTableRow('No separator here'), null);
+});
+
+const rowBio = [
+  'Thời gian (Từ tháng/năm đến tháng/năm) | Tên trường/cơ sở đào tạo, quốc gia | Chuyên ngành đào tạo | Loại hình đào tạo | Xếp loại/Điểm',
+  '2009-2012 | THPT Tri Thức Demo | Phổ thông | THPT | Khá',
+  '2012-2016 | Đại học Hạ tầng Số Demo | Mạng máy tính | Kỹ sư | Giỏi',
+  '* Tên chuyên đề luận án tốt nghiệp bậc cao nhất: Giám sát hạ tầng',
+  'Các ngoại ngữ có thể sử dụng | Bằng/ Chứng chỉ (nếu có) | Xếp loại/ Điểm | Ngày cấp | Trình độ sử dụng (5-Xuất sắc; 4-Tốt; 3-Khá; 2-Trung bình; 1-Kém)',
+  '| | | | Nghe | Nói | Đọc | Viết',
+  'Tiếng Anh | TOEFL iBT | 106 | 2016',
+  '| GMAT | 680 | 2016',
+  'Tiếng Ý | B1 | Đạt | 2014 | 4 | | 5 |',
+  'Giải thưởng chuyên môn Demo',
+].join('\n');
+
+test('education, thesis and language rows are read from stored table rows', () => {
+  const parsed = parseMentorCvFormBio(rowBio);
+  assert.equal(parsed?.education.length, 2);
+  assert.equal(parsed?.education[1].period, '2012 – 2016');
+  assert.equal(parsed?.education[1].institution, 'Đại học Hạ tầng Số Demo');
+  assert.deepEqual(parsed?.education[1].details, ['Mạng máy tính', 'Kỹ sư', 'Giỏi']);
+  assert.deepEqual(parsed?.thesis, ['Giám sát hạ tầng']);
+  assert.deepEqual(parsed?.languageRows, [
+    { language: 'Tiếng Anh', certificate: 'TOEFL iBT', score: '106', issuedDate: '2016', listening: '', speaking: '', reading: '', writing: '' },
+    { language: '', certificate: 'GMAT', score: '680', issuedDate: '2016', listening: '', speaking: '', reading: '', writing: '' },
+    { language: 'Tiếng Ý', certificate: 'B1', score: 'Đạt', issuedDate: '2014', listening: '4', speaking: '', reading: '5', writing: '' },
+  ]);
+  assert.deepEqual(parsed?.languagesAndCertificates, ['Giải thưởng chuyên môn Demo']);
+});
+
+test('language levels are shown only when the CV filled in at least one of them', () => {
+  const rows = parseMentorCvFormBio(rowBio)!.languageRows;
+  assert.equal(hasLanguageLevels(rows), true);
+  assert.equal(hasLanguageLevels(rows.slice(0, 2)), false);
+});
+
+test('stored text without table rows keeps the previous plain language list and has no language rows', () => {
+  const parsed = parseMentorCvFormBio('Thời gian\nTên trường/cơ sở đào tạo, quốc gia\n2012-2016\nĐại học Demo\nCác ngoại ngữ có thể sử dụng\nTiếng Anh\n100');
+  assert.deepEqual(parsed?.languageRows, []);
+  assert.deepEqual(parsed?.languagesAndCertificates, ['Tiếng Anh', '100']);
+});
+
+test('the plain-text bio shows a table row as its filled cells and hides header rows', () => {
+  assert.equal(formatMentorDirectoryBio(rowBio.split('\n').slice(4, 8).join('\n')),
+    'Tiếng Anh · TOEFL iBT · 106 · 2016\nGMAT · 680 · 2016');
+});
+
+// Importing the CV again appends the rows after the one-line-per-cell text saved by the earlier import.
+const legacyFlatBio = [
+  'Thời gian', '(Từ tháng/năm', 'đến tháng/năm)', 'Tên trường/cơ sở đào tạo, quốc gia', 'Chuyên ngành đào tạo', 'Loại hình đào tạo', 'Xếp loại/Điểm',
+  '2009-2012', 'THPT Tri Thức Demo', 'Phổ thông', 'THPT', 'Khá',
+  '2012-2016', 'Đại học Hạ tầng Số Demo', 'Mạng máy tính', 'Kỹ sư', 'Giỏi',
+  '* Tên chuyên đề luận án tốt nghiệp bậc cao nhất: Giám sát hạ tầng',
+  'Các ngoại ngữ có thể sử dụng', 'Bằng/', 'Chứng chỉ (nếu có)', 'Xếp loại/', 'Điểm', 'Ngày cấp',
+  '(5-Xuất sắc; 4-Tốt; 3-Khá; 2-Trung bình; 1-Kém)', 'Nghe', 'Nói', 'Đọc', 'Viết',
+  'Tiếng Anh', 'TOEFL iBT', '106', '2016', 'GMAT', '680',
+].join('\n');
+const mixedBio = `${legacyFlatBio}\n${rowBio}`;
+
+test('rows added after text saved one cell per line give the same result as rows alone', () => {
+  const parsed = parseMentorCvFormBio(mixedBio);
+  const clean = parseMentorCvFormBio(rowBio);
+  assert.deepEqual(parsed?.education, clean?.education);
+  assert.deepEqual(parsed?.thesis, clean?.thesis);
+  assert.deepEqual(parsed?.languageRows, clean?.languageRows);
+  assert.deepEqual(parsed?.languagesAndCertificates, clean?.languagesAndCertificates);
+});
+
+test('education rows that follow a stale language heading are not read as languages', () => {
+  // The merge keeps only one copy of an identical line, so a one-cell language heading can stay ahead of the rows.
+  const rowsWithoutLanguageHeader = rowBio.split('\n').filter(line => !line.startsWith('Các ngoại ngữ') && !line.startsWith('| | | |'));
+  const headingFirst = ['Các ngoại ngữ có thể sử dụng', ...rowsWithoutLanguageHeader].join('\n');
+  const parsed = parseMentorCvFormBio(headingFirst);
+  assert.equal(parsed?.education.length, 2);
+  assert.deepEqual(parsed?.languageRows.map(row => row.language), ['Tiếng Anh', '', 'Tiếng Ý']);
+});
+
+test('old one-cell-per-line experience lines are hidden once the same rows are stored, but typed notes stay', () => {
+  const table = parseMentorExperienceTable([
+    'Thời gian', '(Từ tháng/năm', 'đến tháng/năm)', '12/2023-nay', 'DX Tech', 'Giám Đốc Marketing', 'Phụ trách kinh doanh', 'Lãnh đạo nhóm 12 người',
+    'Thời gian (Từ tháng/năm đến tháng/năm) | Tên công ty | Chức danh | Mô tả công việc',
+    '12/2023-nay | DX Tech | Giám Đốc Marketing | Phụ trách kinh doanh Lãnh đạo nhóm 12 người',
+    'Mentor nhiều năm kinh nghiệm',
+  ].join('\n'));
+  assert.equal(table.rows.length, 1);
+  assert.deepEqual(table.notes, ['Mentor nhiều năm kinh nghiệm']);
+});
+
+test('the plain-text bio also hides one-cell lines that a stored row already contains', () => {
+  assert.equal(formatMentorDirectoryBio(['Tiếng Anh', 'TOEFL iBT', 'Tiếng Anh | TOEFL iBT | 106'].join('\n')), 'Tiếng Anh · TOEFL iBT · 106');
 });
 
 const emptyMentor: MentorProfile = {

@@ -94,6 +94,26 @@ export interface MentorAllocationHistory {
   achievementBonus: number;
 }
 
+export type MentorFitCriterionKey = 'experience' | 'expertise' | 'startupDomain' | 'technology' | 'bio';
+
+export interface MentorAllocationFitDetails {
+  profileScore: number;
+  hasEvidence: boolean;
+  criteria: { key: MentorFitCriterionKey; score: number; evidence?: string | null }[];
+  /** Fields present in the source profile, independently of how well they fit this project. */
+  availableProfileFields: string[];
+  /** Professional needs quoted from the supplied project description. */
+  projectNeeds: string[];
+}
+
+export interface MentorAllocationAlternative {
+  mentorProfileId: string;
+  mentorName: string;
+  fitScore: number;
+  hasEvidence: boolean;
+  reasons: string[];
+}
+
 export interface MentorAllocationRowPreview {
   teamId: string;
   teamCode: string;
@@ -118,6 +138,8 @@ export interface MentorAllocationRowPreview {
   /** Relative fit score used to rank AI suggestions; not a probability. */
   fitScore?: number | null;
   history?: MentorAllocationHistory | null;
+  fitDetails?: MentorAllocationFitDetails | null;
+  alternatives?: MentorAllocationAlternative[];
   /** Evidence from skills, mentoring history, achievements and workload. */
   reasons?: string[];
 }
@@ -215,6 +237,17 @@ export interface MentorAllocationMentorLoad {
   totalAfter: number;
 }
 
+export interface MentorAllocationBalance {
+  mentorType: MentorType;
+  semesterTeamCount: number;
+  eligibleMentorCount: number;
+  targetMinTeams: number;
+  targetMaxTeams: number;
+  extraTeamMentorCount: number;
+  minLoadAfter: number;
+  maxLoadAfter: number;
+}
+
 export interface MentorAllocationPreview {
   sessionId: string;
   semesterId: string;
@@ -233,6 +266,7 @@ export interface MentorAllocationPreview {
   skipped?: MentorAllocationSkipped[];
   unfilled?: MentorAllocationUnfilled[];
   mentorLoads?: MentorAllocationMentorLoad[];
+  balance?: MentorAllocationBalance[];
   conflicts?: MentorAllocationConflict[];
   existingAssignments?: MentorAllocationExisting[];
 }
@@ -241,6 +275,24 @@ export interface MentorAllocationCommitResult {
   endedCount?: number;
   createdCount: number;
   skippedCount: number;
+}
+
+export interface MentorAllocationJobRequest {
+  semesterId: string;
+  classIds: string[];
+  seed?: number;
+  edits: MentorAllocationEdit[];
+  includeTemporaryMentors: boolean;
+  strategy: 'Ai';
+}
+
+export interface MentorAllocationJob {
+  id: string;
+  status: 'Queued' | 'Processing' | 'Ready' | 'Failed';
+  completedBatches: number;
+  totalBatches: number;
+  message?: string | null;
+  preview?: MentorAllocationPreview | null;
 }
 
 /** One active class of a semester with how many of its mentor slots are still empty. */

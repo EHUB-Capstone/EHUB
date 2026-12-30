@@ -27,4 +27,8 @@ public class ChatMessage : AuditableEntity
 
     public bool IsRevoked { get; set; } = false;
     public DateTime? RevokedAt { get; set; }
+
+    // PostgreSQL optimistic concurrency token mapped to xmin: reactions, edits and revokes are
+    // read-modify-write on this row, so two simultaneous writers must be detected, not overwritten.
+    public uint Version { get; set; }
 }

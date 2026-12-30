@@ -30,6 +30,22 @@ internal static partial class CheckpointSummaryText
         return builder.ToString();
     }
 
+    /// <summary>
+    /// Removes a label a small model puts in front of a key point ("Điểm mạnh: …", "Strength: …"): the list is already titled Strengths,
+    /// so the label only repeats it. The first letter is capitalised again after the label is gone.
+    /// </summary>
+    public static string StripPointLabel(string? text)
+    {
+        var value = (text ?? string.Empty).Trim();
+        var stripped = PointLabel().Replace(value, string.Empty, 1);
+        if (stripped.Length == 0 || stripped.Length == value.Length) return value;
+        return char.ToUpper(stripped[0], CultureInfo.InvariantCulture) + stripped[1..];
+    }
+
+    [GeneratedRegex(@"^(?:[-*•]+\s*)?(?:\*\*)?\s*(?:điểm\s+mạnh(?:\s+chính)?|ý\s+chính|strengths?|key\s+points?|main\s+strength)\s*\d*\s*[:\-–—]\s*(?:\*\*)?\s*",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PointLabel();
+
     public static string Redact(string text)
     {
         text = Email().Replace(text, "[email]");
@@ -75,7 +91,11 @@ internal static partial class CheckpointSummaryText
     /// On the benchmark this replaced several chunk-summary calls and cut a 20,000-character report from 506 s to 128 s.
     /// </summary>
     /// <param name="requirementTitles">Checklist titles and descriptions; their word pairs mark relevant sentences.</param>
-    public static string Select(string text, IReadOnlyCollection<string> requirementTitles, int budget)
+    /// <param name="pageOf">
+    /// The page or slide a sentence is on, when the file has pages. A slide deck's titles are mostly not in capitals, so title detection
+    /// finds few sections in it and the budget goes to the slides with the most figures; with pages every slide gets its best sentences first.
+    /// </param>
+    public static string Select(string text, IReadOnlyCollection<string> requirementTitles, int budget, Func<string, int?>? pageOf = null)
     {
         if (text.Length <= budget) return text;
         var sentences = Sentences(text);
@@ -93,16 +113,21 @@ internal static partial class CheckpointSummaryText
         var sectionOf = new int[sentences.Count];
         for (var i = 0; i < sentences.Count; i++)
         {
-            if (IsTitle(sentences[i])) section++;
+            if (pageOf is not null) { if (pageOf(sentences[i]) is { } page) section = page; }
+            else if (IsTitle(sentences[i])) section++;
             sectionOf[i] = section;
         }
-        var coverage = scored
+        // Every section first gets its best sentence; with pages it then gets its second best, before any section gets a third.
+        var groups = scored
             .Where(item => item.Score > 0 && !IsTitle(item.Text) &&
                 item.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length >= MinimumCoverageWords)
             .GroupBy(item => sectionOf[item.Position])
-            .Select(group => group.OrderByDescending(item => item.Score).ThenBy(item => item.Position).First())
-            .OrderByDescending(item => item.Score).ThenBy(item => item.Position);
-        foreach (var item in coverage) Add(item);
+            .Select(group => group.OrderByDescending(item => item.Score).ThenBy(item => item.Position).ToArray())
+            .OrderByDescending(group => group[0].Score).ThenBy(group => group[0].Position)
+            .ToArray();
+        for (var round = 0; round < (pageOf is null ? 1 : 2); round++)
+            foreach (var group in groups)
+                if (round < group.Length) Add(group[round]);
         foreach (var item in scored.OrderByDescending(item => item.Score).ThenBy(item => item.Position)) Add(item);
         return string.Join('\n', scored.Where(item => chosen.Contains(item.Position)).Select(item => item.Text));
     }
@@ -267,6 +292,30 @@ internal static partial class CheckpointSummaryText
     internal static bool IsDeferral(string normalised) => Deferral().IsMatch(normalised);
 
     /// <summary>
+    /// A "who and for which course" line of a cover page ("Instructor: …", "Giảng viên: …", "Lớp: …"). It names people and
+    /// courses, so a word in it ("Demo" as a name) says nothing about the work. Only a label followed by a colon counts: a
+    /// sentence that merely starts with "Mentor" ("Mentor góp ý rằng…") is content.
+    /// </summary>
+    internal static bool IsCoverMetadata(string sentence) => CoverMetadata().IsMatch(sentence);
+
+    /// <summary>
+    /// Accent-free text that says the product is to be defined, planned or aimed for ("xác định MVP", "mục tiêu: hoàn thành
+    /// prototype"). A criterion about a product that was built is not shown by a goal.
+    /// </summary>
+    internal static bool IsProductPlan(string normalised) => ProductPlan().IsMatch(normalised);
+
+    /// <summary>
+    /// True for a sentence that plans work rather than reports it: a milestone or phase heading ("Checkpoint 2 (weeks 3 to 6): finish the
+    /// survey"), a "next steps" line, a launch date. What is only planned is not something the team has done.
+    /// </summary>
+    internal static bool IsPlanOfWork(string sentence) => PlanOfWork().IsMatch(EHub.Application.Features.Mentoring.Evidence.MentorEvidenceText.Normalize(sentence));
+
+    [GeneratedRegex(
+        @"^(?:checkpoint|milestone|phase|sprint|giai doan|cot moc) ?\d|(?<![a-z0-9])(?:weeks?|tuan) \d+ (?:to|den) \d+|(?<![a-z0-9])(?:next steps?|buoc tiep theo)(?![a-z0-9])|^(?:launch|ra mat)\s*:|(?<![a-z0-9])(?:moscow|must have|should have|could have)(?![a-z0-9])",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex PlanOfWork();
+
+    /// <summary>
     /// A question for the team, or null when the model wrote something else: a statement about what "the document" lacks
     /// ("Tài liệu chưa nêu rõ…", also wrong when the file does say it), a question about the document, or no question at all.
     /// </summary>
@@ -276,6 +325,9 @@ internal static partial class CheckpointSummaryText
         if (text.Length == 0 || !text.EndsWith('?') || AboutTheDocument().IsMatch(text)) return null;
         return char.ToUpperInvariant(text[0]) + text[1..];
     }
+
+    /// <summary>A label followed by its value on the same line ("Group Name: J4U", "Lĩnh vực: HRTech"); a label ending in a colon is a heading.</summary>
+    internal static bool IsLabelWithValue(string sentence) => LabelWithValue().IsMatch(sentence);
 
     /// <summary>A table cell or a stray letter ("Nhu cầu/JTB", "D"): too short to say anything on its own.</summary>
     internal static bool IsFragment(string sentence) =>
@@ -385,6 +437,17 @@ internal static partial class CheckpointSummaryText
     [GeneratedRegex(@"(?<![a-z0-9])(?:se|dang|sap) (?:hoan thien|bo sung|cap nhat)(?![a-z0-9]).*(?:\bsau\b|con lai|noi dung)",
         RegexOptions.CultureInvariant)]
     private static partial Regex Deferral();
+
+    [GeneratedRegex(@"^[^:]{2,40}:\s*\S")]
+    private static partial Regex LabelWithValue();
+
+    [GeneratedRegex(@"^\s*(?:instructors?|supervisors?|lecturers?|mentors?|advisors?|course|class|semester|giảng viên|giáo viên hướng dẫn|gvhd|môn học|lớp|học kỳ)\s*:",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex CoverMetadata();
+
+    [GeneratedRegex(@"(?<![a-z0-9])(?:muc tieu|xac dinh|dinh hinh|de xuat|se (?:xay dung|lam|phat trien|ra mat)|objectives?|goals?|aims? to|to define)(?![a-z0-9]).{0,80}?(?<![a-z0-9])(?:mvp|prototype|demo|ban mau|san pham)",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex ProductPlan();
 
     [GeneratedRegex(@"^(?:theo|trong) (?:tài liệu|báo cáo)\s*,?\s*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LeadingAccordingTo();
