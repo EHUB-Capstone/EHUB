@@ -40,7 +40,7 @@ jobs:
       contents: read
     env:
       # Space-separated GitHub usernames allowed to deploy production.
-      ALLOWED_ACTORS: phanhoaian1203
+      ALLOWED_ACTORS: phanhoaian1203 ThinhBuiCoder
 
     steps:
       - name: Check who is deploying and from where

@@ -136,7 +136,7 @@ khác 0): script đã chạy tới bước kiểm tra commit nhưng chưa backup
 
    Copy khóa riêng không hiển thị: `Get-Content -Raw "$env:USERPROFILE\.ssh\ehub_cd_production" | Set-Clipboard`.
 3. Người được phép deploy nằm trong `.github/workflows/deploy-production.yml`, biến
-   `ALLOWED_ACTORS` (hiện là `phanhoaian1203`, nhiều người cách nhau bằng khoảng trắng).
+   `ALLOWED_ACTORS` (hiện là `phanhoaian1203` và `ThinhBuiCoder`, nhiều người cách nhau bằng khoảng trắng).
    Đây là chốt chống bấm nhầm trong nhóm có quyền Write, **không phải** rào bảo mật duy nhất:
    người sửa workflow ở nhánh khác vẫn bị chặn ở phía VPS (key chỉ chạy một script, script
    chỉ nhận SHA thuộc `origin/main` đã chạy trên staging).
