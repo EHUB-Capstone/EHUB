@@ -1,0 +1,3 @@
+results/
+# .gitignore gốc chặn mọi *.sql; seed dữ liệu giả này cần được commit.
+!seed/*.sql
